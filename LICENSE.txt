@@ -1,0 +1,18 @@
+CheapSMM Bot — Telegram SMM bot (PHP)
+Muallif / Manba: @SardorbekJumayev (https://t.me/saidazaam)
+Copyright (c) 2026 @SardorbekJumayev
+
+FOYDALANISH SHARTLARI
+
+1. Ushbu kodni shaxsiy botingizda bepul ishlatishingiz mumkin.
+2. Kodni boshqalarga tarqatsangiz, kanal yoki guruhga joylasangiz, albatta
+   manba ko'rsatilishi SHART: "Manba: @SardorbekJumayev".
+3. Fayllardagi "@SardorbekJumayev" muallif belgilarini o'chirish, o'zgartirish yoki
+   kodni o'zingiz yozgandek ko'rsatish TAQIQLANADI.
+4. Kodni manbasiz sotish yoki qayta sotish TAQIQLANADI.
+5. Kod "qanday bo'lsa shunday" beriladi. Bot orqali ko'rsatiladigan xizmatlar,
+   to'lovlar va Telegram qoidalariga rioya qilish uchun bot egasi javobgar.
+
+Manbasiz tarqatgan yoki ishlatgan shaxs mualliflik huquqini buzgan hisoblanadi.
+
+Muallif: @SardorbekJumayev

@@ -1,0 +1,32 @@
+🤖 CheapSMM Bot — PHP kodi (to'liq versiya)
+
+SMM xizmatlari sotadigan tayyor Telegram bot! Bir necha daqiqada o'rnatiladi 🚀
+
+✨ Imkoniyatlari:
+🎨 Rangli tugmalar (ko'k, yashil, qizil) — Bot API 9.4
+💎 Premium emojili tugmalar — bitta tugma bilan yoqiladi/o'chiriladi
+🔌 Bir nechta SMM panel API ulash — kategoriya bo'yicha import
+🔄 Narxlarni avtomatik yangilash + ustama %
+📣 Majburiy obuna: kanal, guruh, yopiq kanal (so'rov bilan), oddiy havola
+💳 To'lov: karta (chek orqali) + Telegram Stars (avtomatik)
+📦 Buyurtmalar boshqaruvi, avtomatik pul qaytarish
+📱 Raqam (nomer) sotish bo'limi
+👥 Referal tizimi
+📢 Reklama yuborish, 📊 statistika
+🌐 3 til: o'zbek, rus, ingliz
+🛠 To'liq admin panel — hamma narsa bot ichidan boshqariladi
+
+⚙️ O'rnatish juda oson:
+1️⃣ Fayllarni hostingga yuklang
+2️⃣ saytingiz.uz/papka/setup.php ni oching
+3️⃣ Token, admin ID va MySQL ma'lumotlarini kiriting — tamom! ✅
+(Batafsil qo'llanma README.md faylida)
+
+📌 Talablar: PHP 7.4+, MySQL, SSL (HTTPS)
+
+👨‍💻 Dasturchi / Manba: @SardorbekJumayev
+
+⚠️ Manbasiz tarqatish va o'zingizniki qilib ishlatish taqiqlanadi!
+Ulashsangiz — manba: @SardorbekJumayev
+
+#php #bot #smm #telegram #kod

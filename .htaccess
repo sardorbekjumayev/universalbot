@@ -1,0 +1,12 @@
+# CheapSMM Bot — Muallif / Manba: @SardorbekJumayev
+# Ichki fayllarni brauzerdan to'g'ridan-to'g'ri ochishni taqiqlaydi.
+Options -Indexes
+<FilesMatch "^(config|config\.example|core|lang|admin)\.php$|\.(sql|lock|md|txt|zip|log)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
