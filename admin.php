@@ -346,32 +346,88 @@ function admin_callback(string $d): void
             return;
         case 'ip':
             [$sec, $pid] = [(int)$p[2], (int)$p[3]];
+            set_step('');
             show('📥 <b>Import usuli</b>', inline([
-                [ib('Kategoriya bo‘yicha', "a:icl:$sec:$pid:0", 'success', '', '📂')],
+                [ib('Kategoriya bo‘yicha', "a:icl:$sec:$pid:0:1", 'success', '', '📂')],
                 [ib('Xizmat ID bo‘yicha', "a:api:$sec:$pid", 'primary', '', '🔢')],
                 [bk("a:imp:$sec")],
             ]));
             return;
-        case 'icl': // kategoriyalar ro'yxati
+        case 'icl': // kategoriyalar ro'yxati (ko'p tanlovli)
+            admin_import_cats((int)$p[2], (int)$p[3], (int)($p[4] ?? 0), !empty($p[5]));
+            return;
+        case 'ict': // kategoriyani tanlash/bekor qilish
+            [$sec, $pid, $idx, $page] = [(int)$p[2], (int)$p[3], (int)$p[4], (int)$p[5]];
+            $sel = imp_sel_get($sec, $pid);
+            if (in_array($idx, $sel, true)) {
+                $sel = array_values(array_diff($sel, [$idx]));
+                $msg = '⬜️ Tanlovdan olindi';
+            } else {
+                $sel[] = $idx;
+                $msg = '☑️ Tanlandi';
+            }
+            imp_sel_save($sec, $pid, $sel);
+            answer($msg);
+            admin_import_cats($sec, $pid, $page);
+            return;
+        case 'icsa': // joriy sahifadagi barcha kategoriyalarni tanlash
             [$sec, $pid, $page] = [(int)$p[2], (int)$p[3], (int)$p[4]];
             $prov = provider($pid);
-            $list = $prov ? provider_services($prov, $page === 0) : null;
-            if ($list === null) { answer('❌ Provayderdan ro‘yxat olinmadi. URL va kalitni tekshiring.', true); return; }
+            $list = $prov ? provider_services($prov) : null;
+            if ($list === null) { answer('❌ Provayderdan ro‘yxat olinmadi', true); return; }
             $cats = provider_categories($list);
-            $cnt = [];
-            foreach ($list as $s) $cnt[(string)($s['category'] ?? 'Boshqa')] = ($cnt[(string)($s['category'] ?? 'Boshqa')] ?? 0) + 1;
-            $per = 15;
-            $rows = [];
-            foreach (array_slice($cats, $page * $per, $per, true) as $i => $c) {
-                $rows[] = [ib(mb_substr($c, 0, 45) . ' (' . $cnt[$c] . ')', "a:ic:$sec:$pid:$i")];
+            $sel = imp_sel_get($sec, $pid);
+            foreach (array_keys(array_slice($cats, $page * 15, 15, true)) as $i) $sel[] = (int)$i;
+            imp_sel_save($sec, $pid, $sel);
+            answer('☑️ Sahifadagi kategoriyalar tanlandi');
+            admin_import_cats($sec, $pid, $page);
+            return;
+        case 'icsc': // barcha tanlovni tozalash
+            [$sec, $pid, $page] = [(int)$p[2], (int)$p[3], (int)$p[4]];
+            imp_sel_save($sec, $pid, []);
+            answer('🗑 Tanlov tozalandi');
+            admin_import_cats($sec, $pid, $page);
+            return;
+        case 'iam': // tanlangan kategoriyalarni birdaniga import qilish
+            [$sec, $pid, $newSec] = [(int)$p[2], (int)$p[3], (int)$p[4]];
+            $sel = imp_sel_get($sec, $pid);
+            if (!$sel) { answer('❗️ Avval kamida bitta kategoriya tanlang', true); return; }
+            $prov = provider($pid);
+            $list = $prov ? provider_services($prov) : null;
+            if ($list === null) { answer('❌ Provayderdan ro‘yxat olinmadi', true); return; }
+            $cats = provider_categories($list);
+            $byCat = [];
+            foreach ($list as $s) $byCat[(string)($s['category'] ?? 'Boshqa')][] = $s;
+            $svcCount = 0;
+            $secCount = 0;
+            $pdo = db();
+            $pdo->beginTransaction();
+            try {
+                foreach ($sel as $idx) {
+                    $cat = $cats[$idx] ?? null;
+                    if ($cat === null) continue;
+                    $target = $sec;
+                    if ($newSec) {
+                        $catName = mb_substr($cat, 0, 120);
+                        $target = (int)val('SELECT id FROM sections WHERE parent_id = ? AND name = ?', [$sec, $catName]);
+                        if (!$target) {
+                            q("INSERT INTO sections (parent_id, name, style) VALUES (?, ?, 'primary')", [$sec, $catName]);
+                            $target = (int)$pdo->lastInsertId();
+                        }
+                    }
+                    $secCount++;
+                    foreach ($byCat[$cat] ?? [] as $s) {
+                        if (import_service($prov, $s, $target)) $svcCount++;
+                    }
+                }
+                $pdo->commit();
+            } catch (Throwable $e) {
+                $pdo->rollBack();
+                throw $e;
             }
-            $nav = [];
-            if ($page > 0) $nav[] = ib('◀️', "a:icl:$sec:$pid:" . ($page - 1));
-            $nav[] = ib(($page + 1) . '/' . max(1, ceil(count($cats) / $per)), 'a:noop');
-            if (($page + 1) * $per < count($cats)) $nav[] = ib('▶️', "a:icl:$sec:$pid:" . ($page + 1));
-            $rows[] = $nav;
-            $rows[] = [bk("a:ip:$sec:$pid")];
-            show("📂 <b>" . h($prov['name']) . "</b> kategoriyalari (" . count($cats) . " ta, " . count($list) . " xizmat):", inline($rows));
+            set_step('');
+            answer("✅ $secCount ta bo‘limdan $svcCount ta xizmat import qilindi", true);
+            admin_sections($sec);
             return;
         case 'ic':
             [$sec, $pid, $idx] = [(int)$p[2], (int)$p[3], (int)$p[4]];
@@ -752,6 +808,56 @@ function admin_list(string $table, string $title, string $newCb): void
     $rows[] = [ib('Qo‘shish', $newCb, 'success', '', '➕')];
     $rows[] = [bk('a:home')];
     show($title, inline($rows));
+}
+
+function imp_sel_get(int $sec, int $pid): array
+{
+    global $U;
+    if (($U['step'] ?? '') !== 'adm:imp_sel') return [];
+    $d = step_data();
+    if ((int)($d['sec'] ?? -1) !== $sec || (int)($d['pid'] ?? -1) !== $pid) return [];
+    return array_values(array_unique(array_map('intval', $d['sel'] ?? [])));
+}
+
+function imp_sel_save(int $sec, int $pid, array $sel): void
+{
+    set_step('adm:imp_sel', ['sec' => $sec, 'pid' => $pid, 'sel' => array_values(array_unique(array_map('intval', $sel)))]);
+}
+
+function admin_import_cats(int $sec, int $pid, int $page, bool $fresh = false): void
+{
+    $prov = provider($pid);
+    $list = $prov ? provider_services($prov, $fresh) : null;
+    if ($list === null) { answer('❌ Provayderdan ro‘yxat olinmadi. URL va kalitni tekshiring.', true); return; }
+    $cats = provider_categories($list);
+    $cnt = [];
+    foreach ($list as $s) $cnt[(string)($s['category'] ?? 'Boshqa')] = ($cnt[(string)($s['category'] ?? 'Boshqa')] ?? 0) + 1;
+    $sel = imp_sel_get($sec, $pid);
+    $selMap = array_flip($sel);
+    $per = 15;
+    $rows = [];
+    foreach (array_slice($cats, $page * $per, $per, true) as $i => $c) {
+        $on = isset($selMap[$i]);
+        $rows[] = [
+            ib(($on ? '☑️ ' : '⬜️ ') . mb_substr($c, 0, 38) . ' (' . $cnt[$c] . ')', "a:ict:$sec:$pid:$i:$page", $on ? 'success' : ''),
+            ib('👁', "a:ic:$sec:$pid:$i"),
+        ];
+    }
+    $nav = [];
+    if ($page > 0) $nav[] = ib('◀️', "a:icl:$sec:$pid:" . ($page - 1));
+    $nav[] = ib(($page + 1) . '/' . max(1, ceil(count($cats) / $per)), 'a:noop');
+    if (($page + 1) * $per < count($cats)) $nav[] = ib('▶️', "a:icl:$sec:$pid:" . ($page + 1));
+    $rows[] = $nav;
+    $rows[] = [ib('Sahifadagilarni tanlash', "a:icsa:$sec:$pid:$page", '', '', '☑️'), ib('Tozalash', "a:icsc:$sec:$pid:$page", '', '', '🗑')];
+    if ($sel) {
+        $n = count($sel);
+        $rows[] = [ib("Shu bo‘limga import ($n ta)", "a:iam:$sec:$pid:0", 'success', '', '📥')];
+        $rows[] = [ib("Alohida bo‘lim qilib import ($n ta)", "a:iam:$sec:$pid:1", 'primary', '', '📂')];
+    }
+    $rows[] = [ib('Yangilash', "a:icl:$sec:$pid:$page:1", '', '', '🔄'), bk("a:ip:$sec:$pid")];
+    show("📂 <b>" . h($prov['name']) . "</b> kategoriyalari (" . count($cats) . " ta, " . count($list) . " xizmat)"
+        . "\n☑️ Tanlangan: <b>" . count($sel) . " ta</b>"
+        . "\n\n<i>Kategoriyalarni belgilab, hammasini birdan import qiling. 👁 — xizmatlarni ko‘rish.</i>", inline($rows));
 }
 
 function section_breadcrumb(?array $sec): string
