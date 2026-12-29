@@ -100,7 +100,8 @@ function admin_panel(): void
         . "\n\n👨‍💻 <i>Dasturchi: " . BOT_AUTHOR . " | v" . BOT_VERSION . "</i>", inline([
         [ib('Statistika', 'a:stat', 'primary', '', '📊'), ib('Xabar yuborish', 'a:bc', 'primary', '', '📢')],
         [ib('Tugmalar', 'a:btns', 'success', '', '🎨'), ib('Matnlar', 'a:texts', 'success', '', '📝')],
-        [ib('Xizmatlar', 'a:sec:0', '', '', '🗂'), ib('API provayderlar', 'a:pv', '', '', '🔌')],
+        [ib('Xizmatlar', 'a:sec:0', '', '', '🗂'), ib('Bo‘limlar', 'a:secm:0', '', '', '📂')],
+        [ib('API provayderlar', 'a:pv', '', '', '🔌')],
         [ib('Buyurtmalar', 'a:ords:0', '', '', '📦'), ib("To‘lovlar ($pending)", 'a:pays', '', '', '💳')],
         [ib('Majburiy obuna', 'a:chs', '', '', '📣'), ib('To‘lov tizimlari', 'a:pms', '', '', '🏦')],
         [ib('Raqamlar', 'a:ns', '', '', '📱'), ib('Havolalar', 'a:links', '', '', '🔗')],
@@ -298,18 +299,31 @@ function admin_callback(string $d): void
             admin_edit_view($p[2], (int)$p[3]);
             return;
         case 'del':
-            show('🗑 Rostdan ham o‘chirilsinmi?', inline([[ib('Ha, o‘chirish', "a:dely:{$p[2]}:{$p[3]}", 'danger', '', '✅'), ib('Yo‘q', "a:e:{$p[2]}:{$p[3]}", 'success', '', '❌')]]));
+            $ret = $p[4] ?? '';
+            $cancelCb = ($ret === 'secm' && $p[2] === 'sections')
+                ? 'a:secm:' . (int)val('SELECT parent_id FROM sections WHERE id = ?', [(int)$p[3]])
+                : "a:e:{$p[2]}:{$p[3]}";
+            show('🗑 Rostdan ham o‘chirilsinmi?', inline([[ib('Ha, o‘chirish', "a:dely:{$p[2]}:{$p[3]}" . ($ret ? ":$ret" : ''), 'danger', '', '✅'), ib('Yo‘q', $cancelCb, 'success', '', '❌')]]));
             return;
-        case 'dely': admin_delete($p[2], (int)$p[3]); return;
+        case 'dely': admin_delete($p[2], (int)$p[3], $p[4] ?? ''); return;
         case 'new':
             if (!isset(adm_schema()[$p[2]])) return;
-            set_step('adm:new', ['table' => $p[2], 'parent' => $p[3] ?? '']);
+            set_step('adm:new', ['table' => $p[2], 'parent' => $p[3] ?? '', 'ret' => $p[4] ?? '']);
             prompt('➕ Yangi ' . adm_schema()[$p[2]]['title'] . " nomini yuboring:\n<i>Boshida oddiy emoji bo‘lsa, u avtomatik «Oddiy emoji» maydoniga o‘tadi.</i>");
             return;
 
         // ------------------ Xizmatlar daraxti ------------------
         // Manba: @SardorbekJumayev — manbasiz tarqatish taqiqlanadi
         case 'sec': admin_sections((int)$p[2]); return;
+        case 'secm': admin_sections_manage((int)$p[2]); return;
+        case 'secact':
+            $sid = (int)$p[2];
+            $parentId = (int)($p[3] ?? 0);
+            q('UPDATE sections SET active = 1 - active WHERE id = ?', [$sid]);
+            $act = (int)val('SELECT active FROM sections WHERE id = ?', [$sid]);
+            answer($act ? '✅ Bo‘lim yoqildi' : '🚫 Bo‘lim o‘chirildi');
+            admin_sections_manage($parentId);
+            return;
         case 'pct':
             set_step('adm:pct', ['sec' => (int)$p[2]]);
             prompt("💹 Bu bo‘lim (va ichidagi barcha bo‘limlar) xizmatlari narxini necha foizga o‘zgartiraylik?\nMasalan: <code>10</code> (qimmatlash) yoki <code>-5</code> (arzonlash).\n\n<i>O‘zgartirilgan xizmatlarda «Narx avto» o‘chiriladi.</i>");
@@ -721,7 +735,7 @@ function admin_edit_view(string $table, int $id): void
         $rows[] = style_row("a:st:$table:$id:");
         $rows[] = [ib('Premium emoji', "a:em:$table:$id", 'primary', '', '😀'), ib('Olib tashlash', "a:en:$table:$id", '', '', '🚫')];
     }
-    if ($table === 'sections') $rows[] = [ib('Ichiga kirish', "a:sec:$id", 'success', '', '📂')];
+    if ($table === 'sections') $rows[] = [ib('Ichiga kirish', "a:sec:$id", 'success', '', '📂'), ib('Ichki bo‘limlar (CRUD)', "a:secm:$id", 'primary', '', '🛠')];
     if ($table === 'num_servers') $rows[] = [ib('Raqam turlari', "a:np:$id", 'success', '', '📱')];
     if ($table === 'num_products') $rows[] = [ib('Raqam qo‘shish', "a:stk:$id", 'success', '', '📥'), ib('Sotilmaganlarni tozalash', "a:stkc:$id", '', '', '🗑')];
     if ($table === 'providers') {
@@ -740,6 +754,17 @@ function admin_list(string $table, string $title, string $newCb): void
     show($title, inline($rows));
 }
 
+function section_breadcrumb(?array $sec): string
+{
+    $path = [];
+    $cur = $sec;
+    while ($cur) {
+        array_unshift($path, $cur['name']);
+        $cur = $cur['parent_id'] ? row('SELECT * FROM sections WHERE id = ?', [$cur['parent_id']]) : null;
+    }
+    return h($path ? implode(' › ', $path) : 'Bosh bo‘lim');
+}
+
 function admin_sections(int $id): void
 {
     $sec = $id ? row('SELECT * FROM sections WHERE id = ?', [$id]) : null;
@@ -753,6 +778,7 @@ function admin_sections(int $id): void
         $rows[] = [rb($s, 'a:e:services:' . $s['id'], ($s['active'] ? '' : '🚫 ') . ($s['api_id'] ? '' : '✋ ') . $s['name'] . ' - ' . fmt($s['price']))];
     }
     $rows[] = [ib('Bo‘lim', "a:new:sections:$id", 'success', '', '➕'), ib('Xizmat', "a:new:services:$id", 'success', '', '➕')];
+    $rows[] = [ib('Bo‘limlarni boshqarish (CRUD)', "a:secm:$id", 'primary', '', '🛠')];
     if ($id) {
         $rows[] = [ib('API dan import', "a:imp:$id", 'primary', '', '📥'), ib('Narx %', "a:pct:$id", 'primary', '', '💹')];
         if ($svc) $rows[] = [ib('Hammasini yoqish', "a:sact:$id:1", '', '', '✅'), ib('Hammasini o‘chirish', "a:sact:$id:0", '', '', '🚫')];
@@ -760,15 +786,30 @@ function admin_sections(int $id): void
     } else {
         $rows[] = [bk('a:home')];
     }
-    // Yo'l (breadcrumb)
-    $path = [];
-    $cur = $sec;
-    while ($cur) { array_unshift($path, $cur['name']); $cur = $cur['parent_id'] ? row('SELECT * FROM sections WHERE id = ?', [$cur['parent_id']]) : null; }
-    show("🗂 <b>Xizmatlar:</b> " . h($path ? implode(' › ', $path) : 'Bosh bo‘lim')
+    show("🗂 <b>Xizmatlar:</b> " . section_breadcrumb($sec)
         . "\n\nBo‘limga kirish uchun bosing, xizmatni tahrirlash uchun xizmatga bosing.\n✋ — API siz (qo‘lda bajariladi), 🚫 — o‘chirilgan", inline($rows));
 }
 
-function admin_delete(string $table, int $id): void
+function admin_sections_manage(int $id): void
+{
+    $sec = $id ? row('SELECT * FROM sections WHERE id = ?', [$id]) : null;
+    $rows = [];
+    foreach (rows('SELECT * FROM sections WHERE parent_id = ? ORDER BY sort, id', [$id]) as $s) {
+        $rows[] = [
+            rb($s, "a:e:sections:{$s['id']}", ($s['active'] ? '' : '🚫 ') . $s['name']),
+            ib($s['active'] ? 'Faol' : 'Nofaol', "a:secact:{$s['id']}:$id", $s['active'] ? 'success' : 'danger', '', $s['active'] ? '✅' : '🚫'),
+            ib('🗑', "a:del:sections:{$s['id']}:secm", 'danger'),
+        ];
+    }
+    $rows[] = [ib('Yangi bo‘lim qo‘shish', "a:new:sections:$id:secm", 'success', '', '➕')];
+    $rows[] = [ib('Xizmatlar daraxti', "a:sec:$id", '', '', '🗂'), bk($id && $sec ? 'a:secm:' . (int)$sec['parent_id'] : 'a:home')];
+    show("📂 <b>Bo‘limlarni boshqarish:</b> " . section_breadcrumb($sec)
+        . "\n\n• Bo‘lim nomini bosing — to‘liq tahrirlash (nom, emoji, tartib, rang, ichki bo‘limlar)"
+        . "\n• ✅ / 🚫 — bir bosishda faollashtirish yoki o‘chirish"
+        . "\n• 🗑 — bo‘limni o‘chirish", inline($rows));
+}
+
+function admin_delete(string $table, int $id, string $ret = ''): void
 {
     if (!isset(adm_schema()[$table])) return;
     $r = row("SELECT * FROM `$table` WHERE id = ?", [$id]);
@@ -783,6 +824,10 @@ function admin_delete(string $table, int $id): void
     if ($table === 'providers') q('DELETE FROM provider_cache WHERE provider_id = ?', [$id]);
     q("DELETE FROM `$table` WHERE id = ?", [$id]);
     answer('🗑 O‘chirildi');
+    if ($table === 'sections' && $ret === 'secm') {
+        admin_sections_manage((int)$r['parent_id']);
+        return;
+    }
     admin_callback(adm_back($table, $r));
 }
 
@@ -938,7 +983,12 @@ function admin_step(array $m): void
             q("INSERT INTO `$t` (`" . implode('`,`', array_keys($cols)) . "`) VALUES (" . implode(',', array_fill(0, count($cols), '?')) . ")", array_values($cols));
             $id = (int)db()->lastInsertId();
             done('✅ Qo‘shildi. Qolgan ma’lumotlarni to‘ldiring 👇');
-            if ($t === 'sections') admin_sections((int)$d['parent']); else admin_edit_view($t, $id);
+            if ($t === 'sections') {
+                if (($d['ret'] ?? '') === 'secm') admin_sections_manage((int)$d['parent']);
+                else admin_sections((int)$d['parent']);
+            } else {
+                admin_edit_view($t, $id);
+            }
             return;
 
         case 'adm:pvn':

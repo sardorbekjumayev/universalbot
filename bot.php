@@ -328,12 +328,14 @@ function handle_callback(array $c): void
 // Manba: @SardorbekJumayev — manbasiz tarqatish taqiqlanadi
 function show_section(int $id): void
 {
+    $sec = $id ? row('SELECT id, parent_id FROM sections WHERE id = ? AND active = 1', [$id]) : null;
+    if ($id && !$sec) { answer(strip_tags(t('no_items')), true); return; }
     $btns = [];
     foreach (rows('SELECT * FROM sections WHERE parent_id = ? AND active = 1 ORDER BY sort, id', [$id]) as $s) $btns[] = rb($s, 'sec:' . $s['id']);
     $rows = grid($btns, 2);
     $services = rows('SELECT * FROM services WHERE section_id = ? AND active = 1 ORDER BY sort, id', [$id]);
     foreach ($services as $s) $rows[] = [rb($s, 'svc:' . $s['id'], $s['name'] . ' - ' . fmt($s['price']))];
-    if ($id) $rows[] = [ikb('back', 'sec:' . (int)val('SELECT parent_id FROM sections WHERE id = ?', [$id]))];
+    if ($id) $rows[] = [ikb('back', 'sec:' . (int)$sec['parent_id'])];
     if ($services) $text = t('choose_service');
     elseif ($btns) $text = $id ? t('choose_section2') : t('choose_section');
     else $text = t('empty_section');
