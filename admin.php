@@ -509,6 +509,20 @@ function admin_callback(string $d): void
             answer("🔄 Sinxronlandi\n" . implode("\n", $msg), true);
             if ((int)$p[2]) admin_edit_view('providers', (int)$p[2]); else admin_callback('a:pv');
             return;
+        case 'pvd':
+            $pid = (int)$p[2];
+            $cnt = (int)val('SELECT COUNT(*) FROM services WHERE api_id = ?', [$pid]);
+            if (!$cnt) { answer('Bu provayderga ulangan xizmatlar yo‘q', true); return; }
+            show("🧹 Rostdan ham bu provayderga ulangan barcha <b>$cnt ta</b> xizmatni o‘chirmoqchimisiz?", inline([
+                [ib('Ha, hammasini o‘chirish', "a:pvdy:$pid", 'danger', '', '✅'), ib('Yo‘q', "a:e:providers:$pid", 'success', '', '❌')],
+            ]));
+            return;
+        case 'pvdy':
+            $pid = (int)$p[2];
+            $deleted = q('DELETE FROM services WHERE api_id = ?', [$pid])->rowCount();
+            answer("🧹 $deleted ta xizmat o‘chirildi", true);
+            admin_edit_view('providers', $pid);
+            return;
 
         // ------------------ Buyurtmalar ------------------
         // Manba: @SardorbekJumayev — manbasiz tarqatish taqiqlanadi
@@ -788,6 +802,10 @@ function admin_edit_view(string $table, int $id): void
     }
     if ($table === 'channels') $txt .= "\n• <b>Bot holati:</b> " . channel_bot_status($r);
     if ($table === 'num_products') $txt .= "\n• <b>Sotuvda:</b> " . (int)val('SELECT COUNT(*) FROM num_stock WHERE product_id = ? AND sold_to IS NULL', [$id]) . ' ta';
+    if ($table === 'providers') {
+        $svcCnt = (int)val('SELECT COUNT(*) FROM services WHERE api_id = ?', [$id]);
+        $txt .= "\n• <b>Ulangan xizmatlar:</b> $svcCnt ta";
+    }
 
     $rows = [];
     if (!empty($sch['styled'])) {
@@ -804,6 +822,7 @@ function admin_edit_view(string $table, int $id): void
     if ($table === 'num_products') $rows[] = [ib('Raqam qo‘shish', "a:stk:$id", 'success', '', '📥'), ib('Sotilmaganlarni tozalash', "a:stkc:$id", '', '', '🗑')];
     if ($table === 'providers') {
         $rows[] = [ib('Balans', "a:pvb:$id", 'success', '', '💰'), ib('Narxlarni sinxronlash', "a:pvs:$id", 'primary', '', '🔄')];
+        if (!empty($svcCnt)) $rows[] = [ib("Xizmatlarni o‘chirish ($svcCnt ta)", "a:pvd:$id", 'danger', '', '🧹')];
     }
     $rows[] = [ib('O‘chirish', "a:del:$table:$id", 'danger', '', '🗑'), bk(adm_back($table, $r))];
     show($txt, inline($rows));
