@@ -369,11 +369,14 @@ function step_data(): array { global $U; return json_decode($U['data'] ?? '[]', 
 function reload_user(): void { global $U; $U = row('SELECT * FROM users WHERE tg_id = ?', [$U['tg_id']]); }
 function add_balance($tg, float $amount, bool $deposit = false): void
 {
+    if ($amount <= 0) return;
     q('UPDATE users SET balance = balance + ?' . ($deposit ? ', deposited = deposited + ?' : '') . ' WHERE tg_id = ?',
         $deposit ? [$amount, $amount, $tg] : [$amount, $tg]);
 }
 function take_balance($tg, float $amount): bool
 {
+    if ($amount < 0) return false;
+    if ($amount == 0.0) return (bool)val('SELECT 1 FROM users WHERE tg_id = ? AND balance >= 0', [$tg]);
     return q('UPDATE users SET balance = balance - ? WHERE tg_id = ? AND balance >= ?', [$amount, $tg, $amount])->rowCount() === 1;
 }
 function bot_username(): string
