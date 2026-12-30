@@ -669,8 +669,10 @@ function sub_services(): void
         return;
     }
     $btns = [];
+    $hidden = array_flip(savdolar_hidden_services());
     foreach ($res['data'] as $s) {
         $sid = (string)($s['id'] ?? '');
+        if (isset($hidden[$sid])) continue;
         $title = (string)($s['title'] ?? $sid);
         $avail = !empty($s['available']);
         $minP = isset($s['min_price']['amount']) ? fmt(savdolar_resale_price((int)$s['min_price']['amount'])) . ' so‘m' : '';

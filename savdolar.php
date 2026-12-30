@@ -8,9 +8,17 @@ const SAVDOLAR_BASE_URL = 'https://apishop.nexa.uz/v1';
 
 function savdolar_token(): string
 {
+    $dbTok = trim((string)setting('savdolar_token'));
+    if ($dbTok !== '') return $dbTok;
     $t = getenv('SAVDOLAR_API_TOKEN');
     if ($t === false || $t === '') $t = $_ENV['SAVDOLAR_API_TOKEN'] ?? ($_SERVER['SAVDOLAR_API_TOKEN'] ?? '');
     return trim((string)$t);
+}
+
+function savdolar_hidden_services(): array
+{
+    $j = json_decode((string)setting('savdolar_hidden'), true);
+    return is_array($j) ? $j : [];
 }
 
 function savdolar_ensure_table(): void

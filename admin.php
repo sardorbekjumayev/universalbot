@@ -526,6 +526,29 @@ function admin_callback(string $d): void
 
         // ------------------ Arzon obunalar (Savdolar API) ------------------
         case 'savdolar': admin_savdolar(); return;
+        case 'savt':
+            set_step('adm:savt');
+            prompt("🔑 <b>Savdolar API token</b> ni yuboring:\n\n<i>Token @Savdolar_Robot → API bo‘limidan olinadi (<code>sav_live_...</code>).\nO‘chirish uchun <code>-</code> yuboring.</i>");
+            return;
+        case 'savs': admin_savdolar_services(); return;
+        case 'savst':
+            $sid = (string)($p[2] ?? '');
+            if ($sid === '') return;
+            $hidden = savdolar_hidden_services();
+            if (in_array($sid, $hidden, true)) {
+                $hidden = array_values(array_diff($hidden, [$sid]));
+                $msg = '✅ Xizmat botda ko‘rsatiladi';
+            } else {
+                $hidden[] = $sid;
+                $msg = '🚫 Xizmat botdan yashirildi';
+            }
+            set_setting('savdolar_hidden', json_encode($hidden, JSON_UNESCAPED_UNICODE));
+            answer($msg);
+            admin_savdolar_services();
+            return;
+        case 'savsp':
+            admin_savdolar_products((string)($p[2] ?? ''), (int)($p[3] ?? 0));
+            return;
         case 'savm':
             set_step('adm:savm');
             prompt("💹 <b>Arzon obunalar ustama (%)</b> ni kiriting:\nMasalan: <code>10</code> (10% ustama) yoki <code>0</code> (API narxida).");
@@ -941,9 +964,11 @@ function section_breadcrumb(?array $sec): string
 function admin_savdolar(): void
 {
     savdolar_ensure_table();
-    $hasTok = savdolar_token() !== '';
+    $tok = savdolar_token();
+    $hasTok = $tok !== '';
     $balTxt = '—';
-    $meTxt = $hasTok ? '✅ Token o‘rnatilgan (SAVDOLAR_API_TOKEN)' : '❌ <code>SAVDOLAR_API_TOKEN</code> muhit o‘zgaruvchisi topilmadi';
+    $masked = $hasTok ? h(substr($tok, 0, 9)) . '••••••' : '';
+    $meTxt = $hasTok ? "✅ Ulangan (<code>$masked</code>)" : '❌ Token kiritilmagan';
     if ($hasTok) {
         $b = savdolar_req('GET', '/balance');
         if ($b['ok'] && is_array($b['data'])) {
@@ -956,17 +981,68 @@ function admin_savdolar(): void
     $pend = (int)val("SELECT COUNT(*) FROM savdolar_orders WHERE status IN ('intent','pending_recovery','queued','processing','review_required','pending_delivery','activation_required','activating')");
     $markup = (float)setting('savdolar_markup');
     show("💎 <b>Arzon obunalar (Savdolar API v1)</b>\n\n"
-        . "🔑 Holat: $meTxt\n"
+        . "🔑 Token: $meTxt\n"
         . "💰 API hamyon balansi: <b>$balTxt</b>\n"
         . "💹 Ustama: <b>{$markup}%</b>\n"
         . "📦 Buyurtmalar: <b>$tot</b> ta (jarayonda: <b>$pend</b>)\n\n"
         . "📖 Hujjatlar: https://apishop.nexa.uz/docs\n"
         . "📜 Qoidalar: https://apishop.nexa.uz/terms",
         inline([
-            [ib('Bo‘lim holati: ' . onoff('savdolar_active'), 'a:tgs:savdolar_active:sav', setting('savdolar_active') === '1' ? 'success' : 'danger')],
-            [ib("Ustama % ($markup%)", 'a:savm', 'primary', '', '💹'), ib("Buyurtmalar ($tot)", 'a:savo:0', 'primary', '', '📦')],
+            [ib($hasTok ? 'Tokenni o‘zgartirish' : 'Token qo‘shish', 'a:savt', 'success', '', '🔑')],
+            [ib('Xizmatlar katalogi', 'a:savs', 'primary', '', '📂'), ib("Buyurtmalar ($tot)", 'a:savo:0', 'primary', '', '📦')],
+            [ib('Bo‘lim holati: ' . onoff('savdolar_active'), 'a:tgs:savdolar_active:sav', setting('savdolar_active') === '1' ? 'success' : 'danger'), ib("Ustama % ($markup%)", 'a:savm', '', '', '💹')],
             [bk('a:home')],
         ]));
+}
+
+function admin_savdolar_services(): void
+{
+    if (savdolar_token() === '') {
+        answer('❗️ Avval Savdolar API tokenini kiriting', true);
+        return;
+    }
+    $res = savdolar_req('GET', '/services');
+    if (!$res['ok'] || !is_array($res['data'])) {
+        answer('❌ ' . strip_tags((string)($res['error']['title'] ?? 'Xizmatlar olinmadi')), true);
+        return;
+    }
+    $hidden = array_flip(savdolar_hidden_services());
+    $rows = [];
+    foreach ($res['data'] as $s) {
+        $sid = (string)($s['id'] ?? '');
+        $title = (string)($s['title'] ?? $sid);
+        $cnt = (int)($s['product_count'] ?? 0);
+        $isHid = isset($hidden[$sid]);
+        $rows[] = [
+            ib(($isHid ? '🚫 ' : '✅ ') . mb_substr($title, 0, 28) . " ($cnt)", "a:savst:$sid", $isHid ? 'danger' : 'success'),
+            ib('👁', "a:savsp:$sid:0", 'primary'),
+        ];
+    }
+    $rows[] = [bk('a:savdolar')];
+    show("📂 <b>Savdolar — Xizmatlar katalogi</b>\n\n• ✅ / 🚫 — xizmatni botda ko‘rsatish yoki yashirish\n• 👁 — ichidagi tariflar va narxlarni ko‘rish", inline($rows));
+}
+
+function admin_savdolar_products(string $serviceId, int $cursor = 0): void
+{
+    $q = '/products?service_id=' . rawurlencode($serviceId) . '&limit=20' . ($cursor > 0 ? '&cursor=' . $cursor : '');
+    $res = savdolar_req('GET', $q);
+    if (!$res['ok'] || !is_array($res['data'])) {
+        answer('❌ ' . strip_tags((string)($res['error']['title'] ?? 'Tariflar olinmadi')), true);
+        return;
+    }
+    $txt = "💎 <b>Tariflar</b> (<code>" . h($serviceId) . "</code>):\n";
+    foreach ($res['data'] as $p) {
+        $avail = !empty($p['available']) && empty($p['catalogue_stale']);
+        $apiP = (int)($p['price']['amount'] ?? 0);
+        $saleP = savdolar_resale_price($apiP);
+        $txt .= "\n" . ($avail ? '✅' : '🚫') . " <code>#{$p['id']}</code> " . h(mb_substr((string)($p['title'] ?? ''), 0, 45))
+            . "\n   API: <b>" . fmt($apiP) . "</b> | Sotuv: <b>" . fmt($saleP) . "</b> so‘m";
+    }
+    $rows = [];
+    $next = $res['meta']['next_cursor'] ?? null;
+    if ($next !== null) $rows[] = [ib('Keyingi sahifa ▶️', "a:savsp:$serviceId:" . (int)$next)];
+    $rows[] = [bk('a:savs')];
+    show($txt, inline($rows));
 }
 
 function admin_sections(int $id): void
@@ -1224,6 +1300,32 @@ function admin_step(array $m): void
             $id = (int)db()->lastInsertId();
             done("✅ Provayder ulandi (kurs: <b>" . fmt($rate) . "</b>)!\n💰 Balans: <b>" . h($d['bal'] ?? '') . ' ' . h($d['cur'] ?? '') . '</b>');
             admin_edit_view('providers', $id);
+            return;
+
+        case 'adm:savt':
+            if ($text === '-') {
+                set_setting('savdolar_token', '');
+                done('🗑 Token o‘chirildi');
+                admin_savdolar();
+                return;
+            }
+            if ($text === '' || strlen($text) < 10 || preg_match('~\s~', $text)) {
+                send($CHAT, '❗️ To‘g‘ri API token yuboring (masalan: <code>sav_live_...</code>) yoki /cancel');
+                return;
+            }
+            $prevTok = setting('savdolar_token');
+            set_setting('savdolar_token', $text);
+            $b = savdolar_req('GET', '/balance');
+            if (empty($b['ok'])) {
+                set_setting('savdolar_token', $prevTok);
+                $errT = h((string)($b['error']['title'] ?? 'Token noto‘g‘ri'));
+                $errD = h((string)($b['error']['description'] ?? 'Tekshirib qayta yuboring'));
+                send($CHAT, "❌ <b>$errT</b>\n$errD\n\nQayta yuboring yoki /cancel");
+                return;
+            }
+            if (!empty($m['message_id'])) tg('deleteMessage', ['chat_id' => $CHAT, 'message_id' => $m['message_id']]);
+            done("✅ Savdolar API token saqlandi!\n💰 Balans: <b>" . fmt((int)($b['data']['amount'] ?? 0)) . " so‘m</b>");
+            admin_savdolar();
             return;
 
         case 'adm:savm':
