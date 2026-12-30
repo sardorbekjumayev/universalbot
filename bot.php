@@ -89,6 +89,7 @@ function main_kb(): array
 {
     $rows = [
         [kb('m_number'), kb('m_services')],
+        [kb('m_subs')],
         [kb('m_orders'), kb('m_cabinet')],
         [kb('m_earn'), kb('m_deposit')],
         [kb('m_support'), kb('m_info')],
@@ -239,11 +240,13 @@ function handle_message(array $m): void
         case 'order_link':  step_order_link($text); return;
         case 'dep_amount':  step_dep_amount($text); return;
         case 'dep_receipt': step_dep_receipt($m); return;
+        case 'sub_act':     step_sub_activation($text); return;
     }
 
-    switch (match_btn($text, ['m_number', 'm_services', 'm_orders', 'm_cabinet', 'm_earn', 'm_deposit', 'm_support', 'm_info'])) {
+    switch (match_btn($text, ['m_number', 'm_services', 'm_subs', 'm_orders', 'm_cabinet', 'm_earn', 'm_deposit', 'm_support', 'm_info'])) {
         case 'm_number':   numbers_intro(); break;
         case 'm_services': set_step(''); show_section(0); break;
+        case 'm_subs':     set_step(''); sub_services(); break;
         case 'm_orders':   show_orders(); break;
         case 'm_cabinet':  show_cabinet(); break;
         case 'm_earn':     show_earn(); break;
@@ -321,6 +324,16 @@ function handle_callback(array $c): void
         case 'nump':  show_product($id); break;
         case 'numb':  buy_number($id); break;
         case 'mynum': my_numbers(); break;
+        case 'sub':   sub_services(); break;
+        case 'subs':  sub_products((string)($p[1] ?? ''), (int)($p[2] ?? 0)); break;
+        case 'subp':  sub_product($id); break;
+        case 'subq':  sub_quote($id); break;
+        case 'subc':  sub_confirm(); break;
+        case 'subo':  sub_order_view($id); break;
+        case 'subd':  sub_delivery_view($id); break;
+        case 'suba':  sub_activation_prompt($id); break;
+        case 'subx':  sub_cancel_view($id); break;
+        case 'submy': sub_my_orders(); break;
     }
 }
 
@@ -633,5 +646,291 @@ function my_numbers(): void
     $txt = t('my_numbers_head') . "\n";
     foreach ($list as $i) $txt .= "\n📱 <b>" . h($i['name']) . "</b> — " . h($i['sold_at']) . "\n<code>" . h($i['content']) . "</code>\n";
     show($txt, inline([[ikb('back2', 'num')]]));
+}
+
+// ---------------- Arzon obunalar (Savdolar API v1) ----------------
+function sub_api_err(array $res): string
+{
+    $e = $res['error'] ?? [];
+    $title = h((string)($e['title'] ?? 'Xatolik'));
+    $desc = h((string)($e['description'] ?? 'So‘rovni bajarib bo‘lmadi.'));
+    return "❌ <b>$title</b>\n\n$desc";
+}
+
+function sub_services(): void
+{
+    if (setting('savdolar_active') !== '1') {
+        show("🛠 <b>Arzon obunalar</b> bo‘limi vaqtincha texnik tanaffusda.", inline([[ib('Mening obunalarim', 'submy', 'primary', '', '📦')]]));
+        return;
+    }
+    $res = savdolar_req('GET', '/services');
+    if (!$res['ok'] || !is_array($res['data'])) {
+        show(sub_api_err($res), inline([[ib('Mening obunalarim', 'submy', 'primary', '', '📦')]]));
+        return;
+    }
+    $btns = [];
+    foreach ($res['data'] as $s) {
+        $sid = (string)($s['id'] ?? '');
+        $title = (string)($s['title'] ?? $sid);
+        $avail = !empty($s['available']);
+        $minP = isset($s['min_price']['amount']) ? fmt(savdolar_resale_price((int)$s['min_price']['amount'])) . ' so‘m' : '';
+        $label = ($avail ? '💎 ' : '🚫 ') . $title . ($minP ? " ($minP+)" : '');
+        $btns[] = ib($label, 'subs:' . $sid . ':0', $avail ? 'primary' : '');
+    }
+    $rows = grid($btns, 1);
+    $rows[] = [ib('Mening obunalarim', 'submy', 'success', '', '📦')];
+    show("💎 <b>Arzon obunalar</b>\n\nKerakli xizmat turini tanlang:", inline($rows));
+}
+
+function sub_products(string $serviceId, int $cursor = 0): void
+{
+    $q = '/products?service_id=' . rawurlencode($serviceId) . '&limit=30' . ($cursor > 0 ? '&cursor=' . $cursor : '');
+    $res = savdolar_req('GET', $q);
+    if (!$res['ok'] || !is_array($res['data'])) {
+        answer(strip_tags(sub_api_err($res)), true);
+        return;
+    }
+    $rows = [];
+    foreach ($res['data'] as $p) {
+        $pid = (int)($p['id'] ?? 0);
+        $avail = !empty($p['available']) && empty($p['catalogue_stale']);
+        $price = savdolar_resale_price((int)($p['price']['amount'] ?? 0));
+        $label = ($avail ? '' : '🚫 ') . mb_substr((string)($p['title'] ?? ''), 0, 38) . ' — ' . fmt($price) . ' so‘m';
+        $rows[] = [ib($label, 'subp:' . $pid, $avail ? 'primary' : '')];
+    }
+    $next = $res['meta']['next_cursor'] ?? null;
+    if ($next !== null) $rows[] = [ib('Keyingi sahifa ▶️', 'subs:' . $serviceId . ':' . (int)$next)];
+    $rows[] = [bk('sub')];
+    show("💎 <b>Tariflar ro‘yxati</b>\n\n🚫 — vaqtincha mavjud emas", inline($rows));
+}
+
+function sub_product(int $pid): void
+{
+    $res = savdolar_req('GET', '/products/' . $pid);
+    if (!$res['ok'] || !is_array($res['data'])) {
+        answer(strip_tags(sub_api_err($res)), true);
+        return;
+    }
+    $p = $res['data'];
+    $avail = !empty($p['available']) && empty($p['catalogue_stale']);
+    $price = savdolar_resale_price((int)($p['price']['amount'] ?? 0));
+    $txt = "💎 <b>" . h((string)($p['title'] ?? '')) . "</b>"
+        . "\n\n💵 <b>Narxi:</b> " . fmt($price) . " so‘m"
+        . "\n📦 <b>Yetkazish turi:</b> " . savdolar_delivery_label((string)($p['delivery_type'] ?? ''))
+        . "\n🛡 <b>Kafolat:</b> " . savdolar_warranty_label((string)($p['warranty'] ?? 'none'));
+    if (!empty($p['description'])) $txt .= "\n\n📄 <b>Tavsif:</b>\n" . h((string)$p['description']);
+    if (!empty($p['delivery_description'])) $txt .= "\n\n📬 <b>Yetkazish haqida:</b>\n" . h((string)$p['delivery_description']);
+    if (!empty($p['guide'])) $txt .= "\n\n📖 <b>Qo‘llanma:</b>\n" . h((string)$p['guide']);
+    if (!$avail) $txt .= "\n\n⚠️ <i>Bu tarif hozirda mavjud emas.</i>";
+
+    $rows = [];
+    if ($avail) $rows[] = [ib('✅ Sotib olish', 'subq:' . $pid, 'success')];
+    $rows[] = [bk('subs:' . (string)($p['service_id'] ?? '') . ':0')];
+    show($txt, inline($rows));
+}
+
+function sub_quote(int $pid): void
+{
+    global $U;
+    if (setting('savdolar_active') !== '1') { answer('Bo‘lim vaqtincha yopiq', true); return; }
+    $pRes = savdolar_req('GET', '/products/' . $pid);
+    if (!$pRes['ok'] || !is_array($pRes['data'])) { answer(strip_tags(sub_api_err($pRes)), true); return; }
+    $p = $pRes['data'];
+    if (empty($p['available']) || !empty($p['catalogue_stale'])) {
+        answer('❗️ Bu tarif hozirda mavjud emas', true);
+        return;
+    }
+    $qRes = savdolar_req('POST', '/quotes', ['product_id' => $pid, 'quantity' => 1]);
+    if (!$qRes['ok'] || !is_array($qRes['data'])) {
+        answer(strip_tags(sub_api_err($qRes)), true);
+        return;
+    }
+    $q = $qRes['data'];
+    $apiPrice = (int)($q['price']['amount'] ?? 0);
+    $resalePrice = savdolar_resale_price($apiPrice);
+
+    set_step('sub_confirm', [
+        'product' => [
+            'id' => (int)$p['id'],
+            'title' => (string)($p['title'] ?? ''),
+            'delivery_type' => (string)($p['delivery_type'] ?? ''),
+            'warranty' => (string)($p['warranty'] ?? 'none'),
+        ],
+        'quote' => [
+            'id' => (string)$q['id'],
+            'price' => ['amount' => $apiPrice, 'currency' => 'UZS'],
+            'expires_at' => (int)($q['expires_at'] ?? 0),
+        ],
+    ]);
+
+    $txt = "📝 <b>Xaridni tasdiqlash</b>\n\n"
+        . "💎 <b>Tarif:</b> " . h((string)($p['title'] ?? '')) . "\n"
+        . "💵 <b>Narxi:</b> <b>" . fmt($resalePrice) . " so‘m</b>\n"
+        . "💳 <b>Balansingiz:</b> " . fmt($U['balance']) . " so‘m\n"
+        . "🛡 <b>Kafolat:</b> " . savdolar_warranty_label((string)($p['warranty'] ?? 'none')) . "\n"
+        . "📦 <b>Yetkazish:</b> " . savdolar_delivery_label((string)($p['delivery_type'] ?? '')) . "\n\n"
+        . "⏳ <i>Narx taklifi 5 daqiqa amal qiladi.</i>";
+    show($txt, inline([
+        [ikb('confirm', 'subc'), ikb('cancel', 'occ')],
+    ]));
+}
+
+function sub_confirm(): void
+{
+    global $U, $CHAT;
+    if ($U['step'] !== 'sub_confirm') { del_cb_msg(); return; }
+    $d = step_data();
+    $product = $d['product'] ?? null;
+    $quote = $d['quote'] ?? null;
+    set_step('');
+    if (!$product || !$quote) { main_menu(); return; }
+
+    $res = savdolar_create_and_submit($CHAT, $product, $quote);
+    if (($res['code'] ?? '') === 'LOCAL_INSUFFICIENT_BALANCE') {
+        reload_user();
+        answer(strip_tags(t('no_balance', ['price' => fmt($res['accepted_price'] ?? 0), 'balance' => fmt($U['balance'])])), true);
+        return;
+    }
+
+    if (!empty($res['order'])) {
+        sub_order_render($res['order'], !empty($res['uncertain']) ? "\n\n⏳ <i>So‘rov natijasi tekshirilmoqda. Yangi xarid qilmang — «Yangilash» tugmasini bosing.</i>" : '');
+        return;
+    }
+
+    del_cb_msg();
+    send($CHAT, sub_api_err($res) . "\n\n💰 Mablag‘ yechilgan bo‘lsa balansingizga qaytarildi.", main_kb());
+}
+
+function sub_order_render(array $ord, string $extra = ''): void
+{
+    $txt = "💎 <b>Obuna buyurtmasi</b>\n\n"
+        . "📦 <b>Tarif:</b> " . h((string)$ord['product_title']) . "\n"
+        . "🆔 <b>Buyurtma:</b> <code>" . h((string)$ord['merchant_order_id']) . "</code>\n"
+        . "💵 <b>Narxi:</b> " . fmt((int)$ord['accepted_price_uzs']) . " so‘m\n"
+        . "📊 <b>Holati:</b> " . savdolar_status_label((string)$ord['status']);
+    if (!empty($ord['last_error']) && in_array($ord['status'], ['failed', 'cancelled'], true)) {
+        $txt .= "\nℹ️ <i>" . h((string)$ord['last_error']) . "</i>";
+    }
+    if (!empty($ord['user_refunded'])) {
+        $txt .= "\n💰 <i>Mablag‘ balansingizga qaytarilgan.</i>";
+    }
+    $txt .= $extra;
+
+    $rows = [];
+    if ($ord['status'] === 'completed') {
+        $rows[] = [ib('📦 Mahsulotni olish', 'subd:' . $ord['id'], 'success')];
+    } elseif ($ord['status'] === 'activation_required' && empty($ord['activation_sent'])) {
+        $rows[] = [ib('🔑 Aktivatsiya ma’lumotini yuborish', 'suba:' . $ord['id'], 'primary')];
+    } elseif ($ord['status'] === 'queued') {
+        $rows[] = [ib('❌ Bekor qilish', 'subx:' . $ord['id'], 'danger')];
+    }
+    if (!in_array($ord['status'], ['completed', 'failed', 'cancelled'], true)) {
+        $rows[] = [ib('🔄 Holatni yangilash', 'subo:' . $ord['id'], 'primary')];
+    }
+    $rows[] = [bk('submy')];
+    show($txt, inline($rows));
+}
+
+function sub_order_view(int $localId): void
+{
+    global $CHAT;
+    $ord = row('SELECT * FROM savdolar_orders WHERE id = ? AND user_id = ?', [$localId, $CHAT]);
+    if (!$ord) { answer('Buyurtma topilmadi', true); return; }
+    $res = savdolar_recover_order($localId);
+    $ord = $res['order'] ?? $ord;
+    sub_order_render($ord);
+}
+
+function sub_delivery_view(int $localId): void
+{
+    global $CHAT;
+    $res = savdolar_fetch_delivery($localId, $CHAT);
+    if (!$res['ok']) {
+        answer(strip_tags(sub_api_err($res)), true);
+        return;
+    }
+    $del = $res['delivery'];
+    $ord = $res['order'];
+    $txt = "📦 <b>Buyurtma ma’lumotlari</b>\n\n"
+        . "💎 <b>Tarif:</b> " . h((string)$ord['product_title']) . "\n"
+        . "🆔 <b>Buyurtma:</b> <code>" . h((string)$ord['merchant_order_id']) . "</code>\n";
+    if (!empty($del['text'])) {
+        $txt .= "\n📄 <b>Ma’lumot:</b>\n<pre>" . h((string)$del['text']) . "</pre>";
+    }
+    if (!empty($del['links']) && is_array($del['links'])) {
+        $txt .= "\n🔗 <b>Havolalar:</b>";
+        foreach ($del['links'] as $lnk) {
+            if (is_string($lnk) && $lnk !== '') $txt .= "\n• " . h($lnk);
+            elseif (is_array($lnk)) $txt .= "\n• " . h(json_encode($lnk, JSON_UNESCAPED_UNICODE));
+        }
+    }
+    if (empty($del['text']) && empty($del['links'])) {
+        $txt .= !empty($del['activation_completed'])
+            ? "\n✅ <i>Akkauntingizga aktivatsiya muvaffaqiyatli bajarildi.</i>"
+            : "\n✅ <i>Buyurtma yakunlandi.</i>";
+    }
+    show($txt, inline([[bk('subo:' . $localId)]]));
+}
+
+function sub_activation_prompt(int $localId): void
+{
+    global $CHAT;
+    $ord = row('SELECT * FROM savdolar_orders WHERE id = ? AND user_id = ?', [$localId, $CHAT]);
+    if (!$ord || $ord['status'] !== 'activation_required' || !empty($ord['activation_sent'])) {
+        answer('Aktivatsiya talab qilinmayapti', true);
+        return;
+    }
+    del_cb_msg();
+    set_step('sub_act', ['local_id' => $localId]);
+    send($CHAT, "🔑 <b>Aktivatsiya ma’lumotini yuboring</b> (tarif shartida ko‘rsatilgan email / username / havola):\n\n<i>⚠️ Asosiy Telegram parolingizni hech qachon yubormang!</i>", back_kb());
+}
+
+function step_sub_activation(string $text): void
+{
+    global $CHAT;
+    $d = step_data();
+    $localId = (int)($d['local_id'] ?? 0);
+    $ident = trim($text);
+    if ($ident === '' || mb_strlen($ident) > 250) {
+        send($CHAT, '❗️ To‘g‘ri ma’lumot yuboring');
+        return;
+    }
+    set_step('');
+    $res = savdolar_send_activation($localId, $CHAT, $ident);
+    if (!empty($res['ok']) && !empty($res['order'])) {
+        send($CHAT, "✅ Aktivatsiya ma’lumoti yuborildi!", main_kb());
+        sub_order_render($res['order']);
+        return;
+    }
+    send($CHAT, sub_api_err($res), main_kb());
+}
+
+function sub_cancel_view(int $localId): void
+{
+    global $CHAT;
+    $res = savdolar_cancel_order($localId, $CHAT);
+    if (!empty($res['ok']) && !empty($res['order'])) {
+        answer('✅ Buyurtma bekor qilindi');
+        sub_order_render($res['order']);
+        return;
+    }
+    answer(strip_tags(sub_api_err($res)), true);
+}
+
+function sub_my_orders(): void
+{
+    global $CHAT;
+    savdolar_ensure_table();
+    $list = rows('SELECT * FROM savdolar_orders WHERE user_id = ? ORDER BY id DESC LIMIT 15', [$CHAT]);
+    if (!$list) {
+        show("📦 <b>Mening obunalarim</b>\n\nHali buyurtmalar yo‘q.", inline([[bk('sub')]]));
+        return;
+    }
+    $rows = [];
+    foreach ($list as $o) {
+        $rows[] = [ib(mb_substr((string)$o['product_title'], 0, 28) . ' — ' . strip_tags(savdolar_status_label((string)$o['status'])), 'subo:' . $o['id'])];
+    }
+    $rows[] = [bk('sub')];
+    show("📦 <b>Mening obunalarim</b> (oxirgi 15 ta):", inline($rows));
 }
 // Muallif: @SardorbekJumayev | CheapSMM Bot

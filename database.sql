@@ -85,4 +85,33 @@ CREATE TABLE IF NOT EXISTS num_stock (
   sold_to BIGINT DEFAULT NULL, price DECIMAL(15,2) DEFAULT 0, sold_at DATETIME DEFAULT NULL, INDEX(product_id), INDEX(sold_to)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS savdolar_orders (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  merchant_order_id VARCHAR(64) NOT NULL UNIQUE,
+  user_id BIGINT NOT NULL,
+  product_id INT NOT NULL,
+  product_title VARCHAR(255) DEFAULT '',
+  delivery_type VARCHAR(32) DEFAULT '',
+  quote_id VARCHAR(64) NOT NULL,
+  quoted_price_uzs INT NOT NULL DEFAULT 0,
+  accepted_price_uzs INT NOT NULL DEFAULT 0,
+  idempotency_key VARCHAR(64) NOT NULL UNIQUE,
+  order_request_json TEXT NOT NULL,
+  savdolar_order_id VARCHAR(64) DEFAULT '',
+  status VARCHAR(32) NOT NULL DEFAULT 'intent',
+  charged TINYINT NOT NULL DEFAULT 0,
+  refunded TINYINT NOT NULL DEFAULT 0,
+  user_debited TINYINT NOT NULL DEFAULT 0,
+  user_refunded TINYINT NOT NULL DEFAULT 0,
+  delivery_available TINYINT NOT NULL DEFAULT 0,
+  activation_sent TINYINT NOT NULL DEFAULT 0,
+  activation_identifier VARCHAR(255) DEFAULT '',
+  last_error TEXT,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX(user_id),
+  INDEX(savdolar_order_id),
+  INDEX(status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Muallif: @SardorbekJumayev | CheapSMM Bot

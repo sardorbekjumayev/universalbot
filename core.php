@@ -33,6 +33,7 @@ register_shutdown_function(function () {
     }
 });
 require_once __DIR__ . '/lang.php';
+require_once __DIR__ . '/savdolar.php';
 
 // ================= DB =================
 // Manba: @SardorbekJumayev — manbasiz tarqatish taqiqlanadi

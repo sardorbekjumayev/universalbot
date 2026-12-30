@@ -25,6 +25,9 @@ $orders = rows("SELECT * FROM orders WHERE provider_order <> '' AND api_id > 0 A
 sync_orders($orders);
 echo 'Orders: ' . count($orders) . "\n";
 
+$svCount = savdolar_sync_pending(true);
+echo 'Savdolar: ' . $svCount . "\n";
+
 if (($cli && in_array('prices', $argv ?? [], true)) || isset($_GET['prices'])) {
     foreach (rows('SELECT * FROM providers WHERE active = 1') as $p) {
         echo $p['name'] . ': ' . json_encode(sync_prices($p)) . "\n";

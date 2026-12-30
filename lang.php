@@ -19,6 +19,7 @@ const BUTTONS = [
     // Manba: @SardorbekJumayev — manbasiz tarqatish taqiqlanadi
     'm_number'   => ['icon' => '📞', 'emoji' => '5897938112654348733', 'style' => 'primary', 'uz' => 'Nomer olish', 'ru' => 'Получить номер', 'en' => 'Get number'],
     'm_services' => ['icon' => '📦', 'emoji' => '5924720918826848520', 'style' => 'primary', 'uz' => 'Xizmatlar', 'ru' => 'Услуги', 'en' => 'Services'],
+    'm_subs'     => ['icon' => '💎', 'style' => 'primary', 'uz' => 'Arzon obunalar', 'ru' => 'Дешёвые подписки', 'en' => 'Cheap subscriptions'],
     'm_orders'   => ['icon' => '📄', 'emoji' => '5956561916573782596', 'uz' => 'Buyurtmalar', 'ru' => 'Заказы', 'en' => 'Orders'],
     'm_cabinet'  => ['icon' => '👤', 'emoji' => '5879770735999717115', 'uz' => 'Kabinet', 'ru' => 'Кабинет', 'en' => 'Cabinet'],
     'm_earn'     => ['icon' => '🔗', 'emoji' => '5778168620278354602', 'uz' => 'Pul ishlash', 'ru' => 'Заработать', 'en' => 'Earn money'],
@@ -47,7 +48,7 @@ const BUTTONS = [
 ];
 
 const BUTTON_LABELS = [
-    'm_number' => 'Menyu: Nomer olish', 'm_services' => 'Menyu: Xizmatlar', 'm_orders' => 'Menyu: Buyurtmalar',
+    'm_number' => 'Menyu: Nomer olish', 'm_services' => 'Menyu: Xizmatlar', 'm_subs' => 'Menyu: Arzon obunalar', 'm_orders' => 'Menyu: Buyurtmalar',
     'm_cabinet' => 'Menyu: Kabinet', 'm_earn' => 'Menyu: Pul ishlash', 'm_deposit' => 'Menyu: Pul kiritish',
     'm_support' => 'Menyu: Support', 'm_info' => 'Menyu: Ma’lumotnoma', 'm_admin' => 'Menyu: Admin panel',
     'back' => 'Orqaga', 'back2' => 'Ortga (raqamlar)', 'check_sub' => 'Obuna: Tekshirish',
@@ -332,7 +333,9 @@ const TEXT_LABELS = [
 
 const DEFAULT_SETTINGS = [
     'premium_emoji' => '0',
-    'bot_active'    => '1',
+    'bot_active'      => '1',
+    'savdolar_active' => '1',
+    'savdolar_markup' => '0',
     'sub_enabled'   => '1',
     'require_phone' => '1',
     'rules_url'     => 'https://telegra.ph/Qoidalar',
@@ -347,13 +350,15 @@ const DEFAULT_SETTINGS = [
 // Yoqish/o'chirish turidagi sozlamalar
 const BOOL_SETTINGS = [
     'premium_emoji' => '✨ Premium emoji',
-    'bot_active'    => '🤖 Bot faol',
+    'bot_active'      => '🤖 Bot faol',
+    'savdolar_active' => '💎 Arzon obunalar',
     'sub_enabled'   => '📣 Majburiy obuna',
     'require_phone' => '📞 Telefon majburiy',
 ];
 
 const SETTING_LABELS = [
-    'rules_url'     => 'Qoidalar havolasi',
+    'rules_url'       => 'Qoidalar havolasi',
+    'savdolar_markup' => 'Arzon obunalar ustama (%)',
     'ref_bonus'     => 'Referal bonusi (so‘m)',
     'min_deposit'   => 'Minimal to‘lov (so‘m)',
     'max_deposit'   => 'Maksimal to‘lov (so‘m)',

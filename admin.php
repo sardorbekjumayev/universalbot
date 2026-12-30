@@ -101,7 +101,7 @@ function admin_panel(): void
         [ib('Statistika', 'a:stat', 'primary', '', '📊'), ib('Xabar yuborish', 'a:bc', 'primary', '', '📢')],
         [ib('Tugmalar', 'a:btns', 'success', '', '🎨'), ib('Matnlar', 'a:texts', 'success', '', '📝')],
         [ib('Xizmatlar', 'a:sec:0', '', '', '🗂'), ib('Bo‘limlar', 'a:secm:0', '', '', '📂')],
-        [ib('API provayderlar', 'a:pv', '', '', '🔌')],
+        [ib('Arzon obunalar', 'a:savdolar', 'primary', '', '💎'), ib('API provayderlar', 'a:pv', '', '', '🔌')],
         [ib('Buyurtmalar', 'a:ords:0', '', '', '📦'), ib("To‘lovlar ($pending)", 'a:pays', '', '', '💳')],
         [ib('Majburiy obuna', 'a:chs', '', '', '📣'), ib('To‘lov tizimlari', 'a:pms', '', '', '🏦')],
         [ib('Raqamlar', 'a:ns', '', '', '📱'), ib('Havolalar', 'a:links', '', '', '🔗')],
@@ -146,7 +146,7 @@ function admin_callback(string $d): void
         case 'tgs': // sozlamani yoqish/o'chirish
             toggle_setting($p[2]);
             $ret = $p[3] ?? 'home';
-            if ($ret === 'set') admin_callback('a:set'); elseif ($ret === 'chs') admin_callback('a:chs'); else admin_panel();
+            if ($ret === 'set') admin_callback('a:set'); elseif ($ret === 'chs') admin_callback('a:chs'); elseif ($ret === 'sav') admin_savdolar(); else admin_panel();
             return;
 
         // ------------------ Statistika ------------------
@@ -524,6 +524,46 @@ function admin_callback(string $d): void
             admin_edit_view('providers', $pid);
             return;
 
+        // ------------------ Arzon obunalar (Savdolar API) ------------------
+        case 'savdolar': admin_savdolar(); return;
+        case 'savm':
+            set_step('adm:savm');
+            prompt("💹 <b>Arzon obunalar ustama (%)</b> ni kiriting:\nMasalan: <code>10</code> (10% ustama) yoki <code>0</code> (API narxida).");
+            return;
+        case 'savo':
+            savdolar_ensure_table();
+            $page = (int)($p[2] ?? 0);
+            $list = rows('SELECT * FROM savdolar_orders ORDER BY id DESC LIMIT 15 OFFSET ' . ($page * 15));
+            $rows = [];
+            foreach ($list as $o) {
+                $rows[] = [ib("#{$o['id']} " . mb_substr((string)$o['product_title'], 0, 24) . ' — ' . strip_tags(savdolar_status_label((string)$o['status'])), 'a:savor:' . $o['id'])];
+            }
+            $nav = [];
+            if ($page > 0) $nav[] = ib('◀️', 'a:savo:' . ($page - 1));
+            if (count($list) === 15) $nav[] = ib('▶️', 'a:savo:' . ($page + 1));
+            if ($nav) $rows[] = $nav;
+            $rows[] = [bk('a:savdolar')];
+            show("💎 <b>Arzon obunalar — buyurtmalar</b>", inline($rows));
+            return;
+        case 'savor':
+            $lid = (int)($p[2] ?? 0);
+            $res = savdolar_recover_order($lid);
+            $o = $res['order'] ?? row('SELECT * FROM savdolar_orders WHERE id = ?', [$lid]);
+            if (!$o) { answer('Topilmadi', true); return; }
+            show("💎 <b>Obuna buyurtma #{$o['id']}</b>\n\n"
+                . "👤 User: <code>{$o['user_id']}</code>\n"
+                . "📦 Tarif: " . h((string)$o['product_title']) . "\n"
+                . "🆔 Merchant ID: <code>{$o['merchant_order_id']}</code>\n"
+                . "🔌 Savdolar ID: <code>" . h((string)($o['savdolar_order_id'] ?: '—')) . "</code>\n"
+                . "💵 API narx: " . fmt((int)$o['quoted_price_uzs']) . " | Sotuv: " . fmt((int)$o['accepted_price_uzs']) . " so‘m\n"
+                . "📊 Holati: " . savdolar_status_label((string)$o['status']) . "\n"
+                . ($o['last_error'] ? "⚠️ Xato: <code>" . h((string)$o['last_error']) . "</code>\n" : ''),
+                inline([
+                    [ib('🔄 Holatni tiklash / yangilash', 'a:savor:' . $lid, 'primary')],
+                    [bk('a:savo:0')],
+                ]));
+            return;
+
         // ------------------ Buyurtmalar ------------------
         // Manba: @SardorbekJumayev — manbasiz tarqatish taqiqlanadi
         case 'ords':
@@ -898,6 +938,37 @@ function section_breadcrumb(?array $sec): string
     return h($path ? implode(' › ', $path) : 'Bosh bo‘lim');
 }
 
+function admin_savdolar(): void
+{
+    savdolar_ensure_table();
+    $hasTok = savdolar_token() !== '';
+    $balTxt = '—';
+    $meTxt = $hasTok ? '✅ Token o‘rnatilgan (SAVDOLAR_API_TOKEN)' : '❌ <code>SAVDOLAR_API_TOKEN</code> muhit o‘zgaruvchisi topilmadi';
+    if ($hasTok) {
+        $b = savdolar_req('GET', '/balance');
+        if ($b['ok'] && is_array($b['data'])) {
+            $balTxt = fmt((int)($b['data']['amount'] ?? 0)) . ' ' . h((string)($b['data']['currency'] ?? 'UZS'));
+        } else {
+            $balTxt = '⚠️ ' . h((string)($b['error']['title'] ?? 'Ulanish xatosi'));
+        }
+    }
+    $tot = (int)val('SELECT COUNT(*) FROM savdolar_orders');
+    $pend = (int)val("SELECT COUNT(*) FROM savdolar_orders WHERE status IN ('intent','pending_recovery','queued','processing','review_required','pending_delivery','activation_required','activating')");
+    $markup = (float)setting('savdolar_markup');
+    show("💎 <b>Arzon obunalar (Savdolar API v1)</b>\n\n"
+        . "🔑 Holat: $meTxt\n"
+        . "💰 API hamyon balansi: <b>$balTxt</b>\n"
+        . "💹 Ustama: <b>{$markup}%</b>\n"
+        . "📦 Buyurtmalar: <b>$tot</b> ta (jarayonda: <b>$pend</b>)\n\n"
+        . "📖 Hujjatlar: https://apishop.nexa.uz/docs\n"
+        . "📜 Qoidalar: https://apishop.nexa.uz/terms",
+        inline([
+            [ib('Bo‘lim holati: ' . onoff('savdolar_active'), 'a:tgs:savdolar_active:sav', setting('savdolar_active') === '1' ? 'success' : 'danger')],
+            [ib("Ustama % ($markup%)", 'a:savm', 'primary', '', '💹'), ib("Buyurtmalar ($tot)", 'a:savo:0', 'primary', '', '📦')],
+            [bk('a:home')],
+        ]));
+}
+
 function admin_sections(int $id): void
 {
     $sec = $id ? row('SELECT * FROM sections WHERE id = ?', [$id]) : null;
@@ -1153,6 +1224,14 @@ function admin_step(array $m): void
             $id = (int)db()->lastInsertId();
             done("✅ Provayder ulandi (kurs: <b>" . fmt($rate) . "</b>)!\n💰 Balans: <b>" . h($d['bal'] ?? '') . ' ' . h($d['cur'] ?? '') . '</b>');
             admin_edit_view('providers', $id);
+            return;
+
+        case 'adm:savm':
+            $v = str_replace([' ', ','], ['', '.'], $text);
+            if (!is_numeric($v) || (float)$v < 0) { send($CHAT, '❗️ 0 yoki musbat son yuboring (masalan: <code>10</code>)'); return; }
+            set_setting('savdolar_markup', (string)(float)$v);
+            done();
+            admin_savdolar();
             return;
 
         case 'adm:api':
