@@ -327,6 +327,7 @@ function handle_callback(array $c): void
         case 'sub':   sub_services((int)($p[1] ?? 0)); break;
         case 'subs':  sub_products((string)($p[1] ?? ''), (int)($p[2] ?? 0)); break;
         case 'subp':  sub_product($id); break;
+        case 'subna': answer('Mavjud emas hozircha', true); break;
         case 'subq':  sub_quote($id); break;
         case 'subc':  sub_confirm(); break;
         case 'subo':  sub_order_view($id); break;
@@ -707,13 +708,13 @@ function sub_products(string $serviceId, int $cursor = 0): void
         $pid = (int)($p['id'] ?? 0);
         $avail = !empty($p['available']) && empty($p['catalogue_stale']);
         $price = savdolar_resale_price((int)($p['price']['amount'] ?? 0));
-        $label = ($avail ? '' : '🚫 ') . mb_substr((string)($p['title'] ?? ''), 0, 38) . ' — ' . fmt($price) . ' so‘m';
-        $rows[] = [ib($label, 'subp:' . $pid, $avail ? 'primary' : '')];
+        $label = mb_substr((string)($p['title'] ?? ''), 0, 38) . ' — ' . fmt($price) . ' so‘m';
+        $rows[] = [ib($label, $avail ? 'subp:' . $pid : 'subna', $avail ? 'primary' : 'danger')];
     }
     $next = $res['meta']['next_cursor'] ?? null;
     if ($next !== null) $rows[] = [ib('Keyingi sahifa ▶️', 'subs:' . $serviceId . ':' . (int)$next)];
     $rows[] = [bk('sub')];
-    show("💎 <b>Tariflar ro‘yxati</b>\n\n🚫 — vaqtincha mavjud emas", inline($rows));
+    show("💎 <b>Tariflar ro‘yxati</b>", inline($rows));
 }
 
 function sub_product(int $pid): void
