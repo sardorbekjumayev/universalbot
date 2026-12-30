@@ -34,7 +34,7 @@ function adm_schema(): array
         ]],
         'providers' => ['title' => '🔌 API provayder', 'parent' => null, 'styled' => false, 'fields' => [
             'name' => ['Nomi', 'text'], 'url' => ['API URL', 'text'], 'api_key' => ['API kalit', 'secret'],
-            'usd_rate' => ['Valyuta kursi (1$ = ? so‘m)', 'num'], 'markup' => ['Ustama %', 'num'], 'active' => ['Faol', 'bool'],
+            'usd_rate' => ['Valyuta kursi (UZS=1)', 'num'], 'markup' => ['Ustama %', 'num'], 'active' => ['Faol', 'bool'],
         ]],
         'pay_methods' => ['title' => '🏦 To‘lov tizimi', 'parent' => null, 'styled' => true, 'fields' => [
             'name' => ['Nomi', 'text'], 'icon' => $icon, 'type' => ['Turi', 'enum:manual,stars'],
@@ -483,7 +483,15 @@ function admin_callback(string $d): void
             show("🔌 <b>API provayderlar</b> (SMM panellar)\n\nIstalgan standart SMM panel API v2 (<code>action=add/status/services/balance</code>) ulanadi. Bir nechta panel ulash mumkin.", inline($rows));
             return;
         case 'pvn':
-            set_step('adm:pvn');
+            show("➕ <b>Yangi API provayder</b>\n\nProvayder valyutasini tanlang:", inline([
+                [ib('🇺🇿 O‘zbek provayder (narxlar so‘mda)', 'a:pvn_t:uz', 'success')],
+                [ib('🌍 Boshqa valyutali (kurs kiritiladi)', 'a:pvn_t:fx', 'primary')],
+                [bk('a:pv')],
+            ]));
+            return;
+        case 'pvn_t':
+            $uz = ($p[2] ?? '') === 'uz' ? 1 : 0;
+            set_step('adm:pvn', ['uz' => $uz]);
             prompt("➕ Provayder ma’lumotlarini <b>3 qatorda</b> yuboring:\n\n<code>Panel nomi\nhttps://panel.com/api/v2\nAPI_KALIT</code>");
             return;
         case 'pvb':
@@ -1103,11 +1111,28 @@ function admin_step(array $m): void
             $prov = ['id' => 0, 'name' => $lines[0], 'url' => $lines[1], 'api_key' => $lines[2]];
             $b = smm($prov, ['action' => 'balance']);
             if (!isset($b['balance'])) { send($CHAT, "❌ Panel javob bermadi yoki kalit noto‘g‘ri:\n<code>" . h(mb_substr(json_encode($b, JSON_UNESCAPED_UNICODE), 0, 300)) . "</code>\n\nQayta yuboring yoki /cancel"); return; }
-            // Valyuta UZS bo'lsa kurs = 1
-            $rate = strtoupper((string)($b['currency'] ?? 'USD')) === 'UZS' ? 1 : 12800;
-            q('INSERT INTO providers (name, url, api_key, usd_rate) VALUES (?, ?, ?, ?)', [$lines[0], $lines[1], $lines[2], $rate]);
+            $cur = (string)($b['currency'] ?? '');
+            if (!empty($d['uz'])) {
+                q('INSERT INTO providers (name, url, api_key, usd_rate) VALUES (?, ?, ?, 1)', [$lines[0], $lines[1], $lines[2]]);
+                $id = (int)db()->lastInsertId();
+                done("✅ O‘zbek provayder ulandi (narxlar so‘mda)!\n💰 Balans: <b>" . h($b['balance']) . ' ' . h($cur) . '</b>');
+                admin_edit_view('providers', $id);
+                return;
+            }
+            set_step('adm:pvn_rate', [
+                'name' => $lines[0], 'url' => $lines[1], 'key' => $lines[2],
+                'bal' => (string)$b['balance'], 'cur' => $cur,
+            ]);
+            prompt("💱 Provayder valyuta kursini kiriting (1 birlik = ? so‘m):\nMasalan: <code>12800</code>" . ($cur !== '' ? "\n\n<i>Panel valyutasi: " . h($cur) . "</i>" : ''));
+            return;
+
+        case 'adm:pvn_rate':
+            $v = str_replace([' ', ','], ['', '.'], $text);
+            if (!is_numeric($v) || (float)$v <= 0) { send($CHAT, '❗️ Musbat son yuboring (masalan: <code>12800</code>)'); return; }
+            $rate = (float)$v;
+            q('INSERT INTO providers (name, url, api_key, usd_rate) VALUES (?, ?, ?, ?)', [$d['name'], $d['url'], $d['key'], $rate]);
             $id = (int)db()->lastInsertId();
-            done("✅ Provayder ulandi!\n💰 Balans: <b>" . h($b['balance']) . ' ' . h($b['currency'] ?? '') . '</b>');
+            done("✅ Provayder ulandi (kurs: <b>" . fmt($rate) . "</b>)!\n💰 Balans: <b>" . h($d['bal'] ?? '') . ' ' . h($d['cur'] ?? '') . '</b>');
             admin_edit_view('providers', $id);
             return;
 
