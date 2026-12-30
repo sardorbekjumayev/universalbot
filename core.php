@@ -412,7 +412,7 @@ function provider_services(array $prov, bool $fresh = false): ?array
 {
     $c = row('SELECT data, updated_at FROM provider_cache WHERE provider_id = ?', [$prov['id']]);
     if (!$fresh && $c && strtotime($c['updated_at']) > time() - 600) return json_decode($c['data'], true);
-    $list = smm($prov, ['action' => 'services']);
+    $list = smm($prov, ['action' => 'services', 'lang' => 'uz']);
     if (!is_array($list) || isset($list['error'])) return null;
     $list = array_values(array_filter($list, fn($s) => is_array($s) && isset($s['service'])));
     q('REPLACE INTO provider_cache (provider_id, data, updated_at) VALUES (?, ?, NOW())', [$prov['id'], json_encode($list, JSON_UNESCAPED_UNICODE)]);
@@ -432,10 +432,13 @@ function calc_price(array $prov, float $rate): float
 function import_service(array $prov, array $s, int $sectionId): bool
 {
     if (val('SELECT id FROM services WHERE api_id = ? AND provider_id = ? AND section_id = ?', [$prov['id'], (string)$s['service'], $sectionId])) return false;
-    q('INSERT INTO services (section_id, name, api_id, provider_id, api_rate, price, min, max, refill, cancel_txt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+    $desc = h(trim((string)($s['description'] ?? $s['desc'] ?? '')));
+    $avg = mb_substr(trim((string)($s['average_time'] ?? $s['avg_time'] ?? '')), 0, 255);
+    q('INSERT INTO services (section_id, name, api_id, provider_id, api_rate, price, min, max, refill, cancel_txt, avg_time, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
         $sectionId, mb_substr((string)$s['name'], 0, 120), $prov['id'], (string)$s['service'], (float)$s['rate'],
         calc_price($prov, (float)$s['rate']), (int)$s['min'], (int)$s['max'],
         !empty($s['refill']) ? '✅ Mavjud' : '', !empty($s['cancel']) ? '✅ Mavjud' : '',
+        $avg, $desc,
     ]);
     return true;
 }
@@ -454,7 +457,8 @@ function sync_prices(array $prov): array
             continue;
         }
         $price = $l['auto_price'] ? calc_price($prov, (float)$s['rate']) : (float)$l['price'];
-        q('UPDATE services SET api_rate = ?, price = ?, min = ?, max = ? WHERE id = ?', [(float)$s['rate'], $price, (int)$s['min'], (int)$s['max'], $l['id']]);
+        $desc = ($l['description'] === '' || $l['description'] === null) ? h(trim((string)($s['description'] ?? $s['desc'] ?? ''))) : $l['description'];
+        q('UPDATE services SET api_rate = ?, price = ?, min = ?, max = ?, description = ? WHERE id = ?', [(float)$s['rate'], $price, (int)$s['min'], (int)$s['max'], $desc, $l['id']]);
         $upd++;
     }
     return ['updated' => $upd, 'disabled' => $off];

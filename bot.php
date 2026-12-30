@@ -352,7 +352,7 @@ function show_service(int $id): void
         'refill' => $s['refill'] !== '' ? h($s['refill']) : $na,
         'cancel' => $s['cancel_txt'] !== '' ? h($s['cancel_txt']) : $na,
         'time' => $s['avg_time'] !== '' ? h($s['avg_time']) : '—',
-        'desc' => (string)$s['description'], 'min' => $s['min'], 'max' => $s['max'],
+        'desc' => trim((string)$s['description']) !== '' ? (string)$s['description'] : '—', 'min' => $s['min'], 'max' => $s['max'],
     ]), inline([[ikb('order', 'buy:' . $s['id'])], [ikb('back', 'sec:' . $s['section_id'])]]));
 }
 
