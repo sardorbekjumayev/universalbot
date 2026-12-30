@@ -324,7 +324,7 @@ function handle_callback(array $c): void
         case 'nump':  show_product($id); break;
         case 'numb':  buy_number($id); break;
         case 'mynum': my_numbers(); break;
-        case 'sub':   sub_services(); break;
+        case 'sub':   sub_services((int)($p[1] ?? 0)); break;
         case 'subs':  sub_products((string)($p[1] ?? ''), (int)($p[2] ?? 0)); break;
         case 'subp':  sub_product($id); break;
         case 'subq':  sub_quote($id); break;
@@ -657,7 +657,7 @@ function sub_api_err(array $res): string
     return "❌ <b>$title</b>\n\n$desc";
 }
 
-function sub_services(): void
+function sub_services(int $page = 0): void
 {
     if (setting('savdolar_active') !== '1') {
         show("🛠 <b>Arzon obunalar</b> bo‘limi vaqtincha texnik tanaffusda.", inline([[ib('Mening obunalarim', 'submy', 'primary', '', '📦')]]));
@@ -679,7 +679,17 @@ function sub_services(): void
         $label = ($avail ? '💎 ' : '🚫 ') . $title . ($minP ? " ($minP+)" : '');
         $btns[] = ib($label, 'subs:' . $sid . ':0', $avail ? 'primary' : '');
     }
-    $rows = grid($btns, 1);
+    $per = 14;
+    $totalPages = max(1, (int)ceil(count($btns) / $per));
+    $page = max(0, min($page, $totalPages - 1));
+    $rows = grid(array_slice($btns, $page * $per, $per), 2);
+    if ($totalPages > 1) {
+        $nav = [];
+        if ($page > 0) $nav[] = ib('◀️', 'sub:' . ($page - 1));
+        $nav[] = ib(($page + 1) . '/' . $totalPages, 'a:noop');
+        if ($page + 1 < $totalPages) $nav[] = ib('▶️', 'sub:' . ($page + 1));
+        $rows[] = $nav;
+    }
     $rows[] = [ib('Mening obunalarim', 'submy', 'success', '', '📦')];
     show("💎 <b>Arzon obunalar</b>\n\nKerakli xizmat turini tanlang:", inline($rows));
 }
