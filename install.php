@@ -87,15 +87,6 @@ run("CREATE TABLE IF NOT EXISTS links (
   id INT AUTO_INCREMENT PRIMARY KEY, place VARCHAR(16) NOT NULL DEFAULT 'support', name VARCHAR(255) NOT NULL,
   url VARCHAR(500) DEFAULT '', body TEXT, $STYLE, sort INT DEFAULT 0
 ) $E");
-run("CREATE TABLE IF NOT EXISTS num_servers (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255) NOT NULL, $STYLE, sort INT DEFAULT 0, active TINYINT DEFAULT 1) $E");
-run("CREATE TABLE IF NOT EXISTS num_products (
-  id INT AUTO_INCREMENT PRIMARY KEY, server_id INT NOT NULL, name VARCHAR(255) NOT NULL, price DECIMAL(15,2) NOT NULL DEFAULT 0,
-  $STYLE, sort INT DEFAULT 0, active TINYINT DEFAULT 1, INDEX(server_id)
-) $E");
-run("CREATE TABLE IF NOT EXISTS num_stock (
-  id INT AUTO_INCREMENT PRIMARY KEY, product_id INT NOT NULL, content TEXT NOT NULL,
-  sold_to BIGINT DEFAULT NULL, price DECIMAL(15,2) DEFAULT 0, sold_at DATETIME DEFAULT NULL, INDEX(product_id), INDEX(sold_to)
-) $E");
 run("CREATE TABLE IF NOT EXISTS savdolar_orders (
   id INT AUTO_INCREMENT PRIMARY KEY,
   merchant_order_id VARCHAR(64) NOT NULL UNIQUE,
@@ -127,7 +118,7 @@ run("CREATE TABLE IF NOT EXISTS savdolar_orders (
 
 // --- Eski versiyadan yangilash ---
 // Manba: @SardorbekJumayev — manbasiz tarqatish taqiqlanadi
-foreach (['channels', 'sections', 'services', 'pay_methods', 'links', 'num_servers', 'num_products'] as $tb) {
+foreach (['channels', 'sections', 'services', 'pay_methods', 'links'] as $tb) {
     run("ALTER TABLE `$tb` ADD COLUMN icon VARCHAR(16) DEFAULT ''");
 }
 run("ALTER TABLE channels ADD COLUMN check_sub TINYINT DEFAULT 1");
@@ -181,10 +172,6 @@ if (!val('SELECT COUNT(*) FROM links')) {
     q("INSERT INTO links (place, name, icon, body, style, sort) VALUES ('info', 'Ommaviy Oferta', '📄', 'Oferta matni shu yerda.', 'primary', 1)");
     q("INSERT INTO links (place, name, icon, body, style, sort) VALUES ('info', 'Qo‘llanma', '📖', 'Qo‘llanma matni shu yerda.', 'primary', 2)");
 }
-if (!val('SELECT COUNT(*) FROM num_servers')) {
-    q("INSERT INTO num_servers (name, icon, style, sort) VALUES ('Server-1', '🌐', 'primary', 1), ('Server-2', '🌐', 'primary', 2)");
-}
-
 // --- Webhook ---
 // Manba: @SardorbekJumayev — manbasiz tarqatish taqiqlanadi
 $r = tg('setWebhook', [

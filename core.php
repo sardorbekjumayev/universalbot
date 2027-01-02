@@ -358,6 +358,27 @@ function is_admin($id = null): bool
     return in_array((int)($id ?? $U['tg_id'] ?? 0), admin_ids(), true);
 }
 function notify_admins(string $text, $markup = null): void { foreach (admin_ids() as $a) send($a, $text, $markup); }
+function mask_buyer_name(string $name): string
+{
+    $name = trim($name);
+    if ($name === '') return 'M*****';
+    return mb_substr($name, 0, 1) . '*****';
+}
+function post_order_to_channel(string $title, float $price, string $orderId, string $buyerName, string $status = 'Qabul qilindi'): void
+{
+    $ch = trim((string)setting('orders_channel'));
+    if ($ch === '') return;
+    $oidStr = (string)$orderId;
+    $maskedId = strlen($oidStr) > 2 ? '***' . substr($oidStr, -2) : '***' . $oidStr;
+    $txt = "🎉 <b>Yangi buyurtma!</b>\n\n"
+        . "🛒 " . h($title) . "\n"
+        . "💳 Narx: <b>" . fmt($price) . " so‘m</b>\n"
+        . "🕒 Sana: " . date('d.m.Y H:i') . "\n"
+        . "✅ Holat: " . h($status) . "\n\n"
+        . "👤 Xaridor (anonim): <code>" . h(mask_buyer_name($buyerName)) . "</code>\n"
+        . "📌 Buyurtma ID: <code>" . h($maskedId) . "</code>";
+    tg('sendMessage', ['chat_id' => $ch, 'text' => $txt, 'parse_mode' => 'HTML', 'disable_web_page_preview' => true], false);
+}
 function set_step(string $step, array $data = []): void
 {
     global $U;
@@ -437,12 +458,11 @@ function import_service(array $prov, array $s, int $sectionId): bool
 {
     if (val('SELECT id FROM services WHERE api_id = ? AND provider_id = ? AND section_id = ?', [$prov['id'], (string)$s['service'], $sectionId])) return false;
     $desc = h(trim((string)($s['description'] ?? $s['desc'] ?? '')));
-    $avg = mb_substr(trim((string)($s['average_time'] ?? $s['avg_time'] ?? '')), 0, 255);
-    q('INSERT INTO services (section_id, name, api_id, provider_id, api_rate, price, min, max, refill, cancel_txt, avg_time, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+    q('INSERT INTO services (section_id, name, api_id, provider_id, api_rate, price, min, max, refill, cancel_txt, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
         $sectionId, mb_substr((string)$s['name'], 0, 120), $prov['id'], (string)$s['service'], (float)$s['rate'],
         calc_price($prov, (float)$s['rate']), (int)$s['min'], (int)$s['max'],
         !empty($s['refill']) ? '✅ Mavjud' : '', !empty($s['cancel']) ? '✅ Mavjud' : '',
-        $avg, $desc,
+        $desc,
     ]);
     return true;
 }

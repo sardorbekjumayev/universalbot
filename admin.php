@@ -29,7 +29,7 @@ function adm_schema(): array
             'name' => ['Nomi', 'text'], 'icon' => $icon, 'price' => ['Narx (1000 ta)', 'num'], 'auto_price' => ['Narx avto (API)', 'bool'],
             'min' => ['Minimal', 'int'], 'max' => ['Maksimal', 'int'],
             'api_id' => ['API provayder', 'provider'], 'provider_id' => ['Provayderdagi xizmat ID', 'text'], 'api_rate' => ['API narxi (rate)', 'readonly'],
-            'refill' => ['Qayta tiklash', 'text'], 'cancel_txt' => ['Bekor qilish', 'text'], 'avg_time' => ['O‘rtacha vaqt', 'text'],
+            'refill' => ['Qayta tiklash', 'text'], 'cancel_txt' => ['Bekor qilish', 'text'],
             'description' => ['Ma’lumot', 'html'], 'sort' => $sort, 'active' => ['Faol', 'bool'],
         ]],
         'providers' => ['title' => '🔌 API provayder', 'parent' => null, 'styled' => false, 'fields' => [
@@ -48,12 +48,6 @@ function adm_schema(): array
             'name' => ['Nomi', 'text'], 'icon' => $icon, 'url' => ['Havola', 'text'], 'chat_id' => ['Chat ID / @username', 'text'],
             'check_sub' => ['Obunani tekshirish', 'bool'], 'active' => ['Faol', 'bool'], 'joined_count' => ['Bot orqali qo‘shilgan', 'readonly'], 'sort' => $sort,
         ]],
-        'num_servers' => ['title' => '🌐 Server', 'parent' => null, 'styled' => true, 'fields' => [
-            'name' => ['Nomi', 'text'], 'icon' => $icon, 'sort' => $sort, 'active' => ['Faol', 'bool'],
-        ]],
-        'num_products' => ['title' => '📱 Raqam turi', 'parent' => 'server_id', 'styled' => true, 'fields' => [
-            'name' => ['Nomi', 'text'], 'icon' => $icon, 'price' => ['Narx (so‘m)', 'num'], 'sort' => $sort, 'active' => ['Faol', 'bool'],
-        ]],
     ];
 }
 function adm_back(string $table, array $r): string
@@ -65,8 +59,6 @@ function adm_back(string $table, array $r): string
         case 'pay_methods': return 'a:pms';
         case 'links': return 'a:links';
         case 'channels': return 'a:chs';
-        case 'num_servers': return 'a:ns';
-        case 'num_products': return 'a:np:' . $r['server_id'];
     }
     return 'a:home';
 }
@@ -104,7 +96,7 @@ function admin_panel(): void
         [ib('Arzon obunalar', 'a:savdolar', 'primary', '', '💎'), ib('API provayderlar', 'a:pv', '', '', '🔌')],
         [ib('Buyurtmalar', 'a:ords:0', '', '', '📦'), ib("To‘lovlar ($pending)", 'a:pays', '', '', '💳')],
         [ib('Majburiy obuna', 'a:chs', '', '', '📣'), ib('To‘lov tizimlari', 'a:pms', '', '', '🏦')],
-        [ib('Raqamlar', 'a:ns', '', '', '📱'), ib('Havolalar', 'a:links', '', '', '🔗')],
+        [ib('Buyurtmalar kanali', 'a:och', '', '', '📢'), ib('Havolalar', 'a:links', '', '', '🔗')],
         [ib('Foydalanuvchi', 'a:user', '', '', '👤'), ib('Sozlamalar', 'a:set', '', '', '⚙️')],
         [ib('Premium emoji: ' . onoff('premium_emoji'), 'a:tgs:premium_emoji:home', premium_on() ? 'success' : 'danger', '', '✨')],
         [ib('Bot faol: ' . onoff('bot_active'), 'a:tgs:bot_active:home', setting('bot_active') === '1' ? 'success' : 'danger', '', '🤖')],
@@ -704,30 +696,22 @@ function admin_callback(string $d): void
             show($txt, inline([[bk('a:chs')]]));
             return;
 
-        // ------------------ Raqamlar ------------------
-        // Manba: @SardorbekJumayev — manbasiz tarqatish taqiqlanadi
-        case 'ns':
-            admin_list('num_servers', '🌐 <b>Raqam serverlari</b>', 'a:new:num_servers:0');
+        // ------------------ Buyurtmalar kanali ------------------
+        case 'och': admin_orders_channel(); return;
+        case 'ochs':
+            set_step('adm:och');
+            prompt("📢 <b>Buyurtmalar kanali</b>ni ulang:\n\nKanaldan biror xabarni shu yerga <b>forward</b> qiling, yoki kanal <code>@username</code> / <code>-100...</code> ID sini yuboring.\n\n<i>⚠️ Bot kanalda admin bo‘lishi shart!</i>");
             return;
-        case 'np':
-            $sid = (int)$p[2];
-            $srv = row('SELECT * FROM num_servers WHERE id = ?', [$sid]);
-            $rows = [];
-            foreach (rows('SELECT p.*, (SELECT COUNT(*) FROM num_stock s WHERE s.product_id = p.id AND s.sold_to IS NULL) stock FROM num_products p WHERE server_id = ? ORDER BY sort, id', [$sid]) as $r) {
-                $rows[] = [rb($r, 'a:e:num_products:' . $r['id'], $r['name'] . ' - ' . fmt($r['price']) . ' (' . $r['stock'] . ')')];
-            }
-            $rows[] = [ib('Raqam turi qo‘shish', 'a:new:num_products:' . $sid, 'success', '', '➕')];
-            $rows[] = [bk('a:e:num_servers:' . $sid)];
-            show("📱 <b>" . h($srv['name'] ?? '') . "</b> — raqam turlari\n<i>(qavs ichida — sotuvdagi soni)</i>", inline($rows));
+        case 'ochd':
+            set_setting('orders_channel', '');
+            answer('🗑 Buyurtmalar kanali o‘chirildi');
+            admin_orders_channel();
             return;
-        case 'stk':
-            set_step('adm:stock', ['pid' => (int)$p[2]]);
-            prompt("📥 Raqamlarni yuboring — <b>har bir qator alohida</b>.\nMasalan:\n<code>+998901234567 | parol: 1234</code>");
-            return;
-        case 'stkc':
-            $n = q('DELETE FROM num_stock WHERE product_id = ? AND sold_to IS NULL', [(int)$p[2]])->rowCount();
-            answer("🗑 $n ta o‘chirildi", true);
-            admin_edit_view('num_products', (int)$p[2]);
+        case 'ocht':
+            $ch = trim((string)setting('orders_channel'));
+            if ($ch === '') { answer('❗️ Avval kanalni ulang', true); return; }
+            post_order_to_channel('Test buyurtma (Namuna)', 15000, '1048', 'Sardorbek', 'Yetkazib berildi');
+            answer('✅ Sinov xabari kanalga yuborildi', true);
             return;
 
         // ------------------ Foydalanuvchi ------------------
@@ -864,7 +848,6 @@ function admin_edit_view(string $table, int $id): void
         $txt .= "\n• <b>Tannarx:</b> " . fmt($cost) . " | <b>Foyda:</b> " . fmt((float)$r['price'] - $cost) . ' (1000 ta)';
     }
     if ($table === 'channels') $txt .= "\n• <b>Bot holati:</b> " . channel_bot_status($r);
-    if ($table === 'num_products') $txt .= "\n• <b>Sotuvda:</b> " . (int)val('SELECT COUNT(*) FROM num_stock WHERE product_id = ? AND sold_to IS NULL', [$id]) . ' ta';
     if ($table === 'providers') {
         $svcCnt = (int)val('SELECT COUNT(*) FROM services WHERE api_id = ?', [$id]);
         $txt .= "\n• <b>Ulangan xizmatlar:</b> $svcCnt ta";
@@ -881,8 +864,6 @@ function admin_edit_view(string $table, int $id): void
         $rows[] = [ib('Premium emoji', "a:em:$table:$id", 'primary', '', '😀'), ib('Olib tashlash', "a:en:$table:$id", '', '', '🚫')];
     }
     if ($table === 'sections') $rows[] = [ib('Ichiga kirish', "a:sec:$id", 'success', '', '📂'), ib('Ichki bo‘limlar (CRUD)', "a:secm:$id", 'primary', '', '🛠')];
-    if ($table === 'num_servers') $rows[] = [ib('Raqam turlari', "a:np:$id", 'success', '', '📱')];
-    if ($table === 'num_products') $rows[] = [ib('Raqam qo‘shish', "a:stk:$id", 'success', '', '📥'), ib('Sotilmaganlarni tozalash', "a:stkc:$id", '', '', '🗑')];
     if ($table === 'providers') {
         $rows[] = [ib('Balans', "a:pvb:$id", 'success', '', '💰'), ib('Narxlarni sinxronlash', "a:pvs:$id", 'primary', '', '🔄')];
         if (!empty($svcCnt)) $rows[] = [ib("Xizmatlarni o‘chirish ($svcCnt ta)", "a:pvd:$id", 'danger', '', '🧹')];
@@ -959,6 +940,26 @@ function section_breadcrumb(?array $sec): string
         $cur = $cur['parent_id'] ? row('SELECT * FROM sections WHERE id = ?', [$cur['parent_id']]) : null;
     }
     return h($path ? implode(' › ', $path) : 'Bosh bo‘lim');
+}
+
+function admin_orders_channel(): void
+{
+    $ch = trim((string)setting('orders_channel'));
+    $status = '— (ulanmagan)';
+    if ($ch !== '') {
+        $r = tg('getChatMember', ['chat_id' => $ch, 'user_id' => bot_id()], false);
+        $st = $r['result']['status'] ?? null;
+        $status = $st === 'administrator' ? '✅ Bot kanalda admin' : '❌ Bot kanalda admin emas';
+    }
+    $rows = [[ib($ch !== '' ? 'Kanalni o‘zgartirish' : 'Kanal qo‘shish', 'a:ochs', 'success', '', '✏️')]];
+    if ($ch !== '') {
+        $rows[] = [ib('Sinov xabari yuborish', 'a:ocht', 'primary', '', '🧪'), ib('O‘chirish', 'a:ochd', 'danger', '', '🗑')];
+    }
+    $rows[] = [bk('a:home')];
+    show("📢 <b>Buyurtmalar kanali</b>\n\n"
+        . "• <b>Kanal:</b> " . ($ch !== '' ? '<code>' . h($ch) . '</code>' : '—') . "\n"
+        . "• <b>Holat:</b> $status\n\n"
+        . "<i>Kanal ulanganda SMM xizmatlar va Arzon obunalar bo‘yicha yangi buyurtmalar avtomatik shu kanalga anonim tarzda yuboriladi.</i>", inline($rows));
 }
 
 function admin_savdolar(): void
@@ -1098,9 +1099,7 @@ function admin_delete(string $table, int $id, string $ret = ''): void
         answer('❗️ Avval ichidagi bo‘lim va xizmatlarni o‘chiring', true);
         return;
     }
-    if ($table === 'num_servers' && val('SELECT COUNT(*) FROM num_products WHERE server_id = ?', [$id])) { answer('❗️ Avval ichidagi raqam turlarini o‘chiring', true); return; }
     if ($table === 'providers' && val('SELECT COUNT(*) FROM services WHERE api_id = ?', [$id])) { answer('❗️ Bu provayderga ulangan xizmatlar bor. Avval ularni o‘chiring yoki boshqa provayderga o‘tkazing.', true); return; }
-    if ($table === 'num_products') q('DELETE FROM num_stock WHERE product_id = ? AND sold_to IS NULL', [$id]);
     if ($table === 'providers') q('DELETE FROM provider_cache WHERE provider_id = ?', [$id]);
     q("DELETE FROM `$table` WHERE id = ?", [$id]);
     answer('🗑 O‘chirildi');
@@ -1368,11 +1367,16 @@ function admin_step(array $m): void
             admin_sections((int)$d['sec']);
             return;
 
-        case 'adm:stock':
-            $lines = array_filter(array_map('trim', explode("\n", $m['text'] ?? '')));
-            foreach ($lines as $l) q('INSERT INTO num_stock (product_id, content) VALUES (?, ?)', [$d['pid'], $l]);
-            done('✅ ' . count($lines) . ' ta raqam qo‘shildi');
-            admin_edit_view('num_products', $d['pid']);
+        case 'adm:och':
+            $chatId = null;
+            if (isset($m['forward_origin']['chat']['id'])) $chatId = (string)$m['forward_origin']['chat']['id'];
+            elseif (isset($m['forward_from_chat']['id'])) $chatId = (string)$m['forward_from_chat']['id'];
+            elseif (preg_match('~^(?:https://t\.me/)?@?([A-Za-z][A-Za-z0-9_]{3,})$~', $text, $mm)) $chatId = '@' . $mm[1];
+            elseif (preg_match('~^-100\d+$~', $text)) $chatId = $text;
+            if (!$chatId) { send($CHAT, '❗️ Kanaldan xabar forward qiling yoki @username / -100... ID yuboring'); return; }
+            set_setting('orders_channel', $chatId);
+            done("✅ Buyurtmalar kanali saqlandi: <code>" . h($chatId) . "</code>");
+            admin_orders_channel();
             return;
 
         case 'adm:ch':

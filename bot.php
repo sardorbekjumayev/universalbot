@@ -88,8 +88,7 @@ exit;
 function main_kb(): array
 {
     $rows = [
-        [kb('m_number'), kb('m_services')],
-        [kb('m_subs')],
+        [kb('m_services'), kb('m_subs')],
         [kb('m_orders'), kb('m_cabinet')],
         [kb('m_earn'), kb('m_deposit')],
         [kb('m_support'), kb('m_info')],
@@ -243,8 +242,7 @@ function handle_message(array $m): void
         case 'sub_act':     step_sub_activation($text); return;
     }
 
-    switch (match_btn($text, ['m_number', 'm_services', 'm_subs', 'm_orders', 'm_cabinet', 'm_earn', 'm_deposit', 'm_support', 'm_info'])) {
-        case 'm_number':   numbers_intro(); break;
+    switch (match_btn($text, ['m_services', 'm_subs', 'm_orders', 'm_cabinet', 'm_earn', 'm_deposit', 'm_support', 'm_info'])) {
         case 'm_services': set_step(''); show_section(0); break;
         case 'm_subs':     set_step(''); sub_services(); break;
         case 'm_orders':   show_orders(); break;
@@ -319,11 +317,6 @@ function handle_callback(array $c): void
             $l = row('SELECT * FROM links WHERE id = ?', [$id]);
             if ($l) send($CHAT, (string)$l['body']);
             break;
-        case 'num':   show_servers(); break;
-        case 'nums':  show_products($id); break;
-        case 'nump':  show_product($id); break;
-        case 'numb':  buy_number($id); break;
-        case 'mynum': my_numbers(); break;
         case 'sub':   sub_services((int)($p[1] ?? 0)); break;
         case 'subs':  sub_products((string)($p[1] ?? ''), (int)($p[2] ?? 0)); break;
         case 'subp':  sub_product($id); break;
@@ -365,7 +358,6 @@ function show_service(int $id): void
         'name' => h($s['name']), 'id' => $s['id'], 'price' => fmt($s['price']),
         'refill' => $s['refill'] !== '' ? h($s['refill']) : $na,
         'cancel' => $s['cancel_txt'] !== '' ? h($s['cancel_txt']) : $na,
-        'time' => $s['avg_time'] !== '' ? h($s['avg_time']) : '—',
         'desc' => trim((string)$s['description']) !== '' ? (string)$s['description'] : '—', 'min' => $s['min'], 'max' => $s['max'],
     ]), inline([[ikb('order', 'buy:' . $s['id'])], [ikb('back', 'sec:' . $s['section_id'])]]));
 }
@@ -454,6 +446,7 @@ function confirm_order(): void
     $oid = db()->lastInsertId();
     del_cb_msg();
     send($CHAT, t('order_ok', ['id' => $oid, 'price' => fmt($price)]), main_kb());
+    post_order_to_channel($s['name'] . " ({$d['qty']} ta)", $price, (string)$oid, (string)($U['name'] ?? ''), 'Qabul qilindi');
     if (!$isApi) {
         notify_admins("🆕 <b>Qo‘lda bajariladigan buyurtma #$oid</b>\n📦 " . h($s['name']) . "\n🔢 {$d['qty']}\n🔗 " . h($d['link']) . "\n👤 <code>$CHAT</code>",
             inline([[ib('📦 Ochish', "a:ord:$oid", 'primary')]]));
@@ -577,76 +570,6 @@ function show_info(): void
 {
     $rows = link_buttons('info');
     show(t('info'), $rows ? inline($rows) : null);
-}
-
-// ---------------- Nomer olish ----------------
-// Manba: @SardorbekJumayev — manbasiz tarqatish taqiqlanadi
-function numbers_intro(): void
-{
-    set_step('');
-    show(t('number_rules'), inline([[ikb('understood', 'num')], [ikb('back2', 'menu')]]));
-}
-function show_servers(): void
-{
-    $rows = [];
-    $btns = [];
-    foreach (rows('SELECT * FROM num_servers WHERE active = 1 ORDER BY sort, id') as $s) $btns[] = rb($s, 'nums:' . $s['id']);
-    $rows = grid($btns, 2);
-    $rows[] = [ikb('my_numbers', 'mynum')];
-    $rows[] = [ikb('back2', 'menu')];
-    show(t('choose_server'), inline($rows));
-}
-function show_products(int $sid): void
-{
-    $rows = [];
-    $list = rows('SELECT p.*, (SELECT COUNT(*) FROM num_stock s WHERE s.product_id = p.id AND s.sold_to IS NULL) AS stock
-                  FROM num_products p WHERE p.server_id = ? AND p.active = 1 ORDER BY p.sort, p.id', [$sid]);
-    foreach ($list as $p) $rows[] = [rb($p, 'nump:' . $p['id'], $p['name'] . ' - ' . fmt($p['price']) . ' (' . $p['stock'] . ')')];
-    $rows[] = [ikb('back2', 'num')];
-    show($list ? t('choose_product') : t('no_items'), inline($rows));
-}
-function show_product(int $pid): void
-{
-    global $U;
-    $p = row('SELECT * FROM num_products WHERE id = ? AND active = 1', [$pid]);
-    if (!$p) return;
-    $stock = (int)val('SELECT COUNT(*) FROM num_stock WHERE product_id = ? AND sold_to IS NULL', [$pid]);
-    show(t('number_confirm', ['name' => h($p['name']), 'price' => fmt($p['price']), 'stock' => $stock, 'balance' => fmt($U['balance'])]),
-        inline([[ikb('buy_number', 'numb:' . $pid)], [ikb('back2', 'nums:' . $p['server_id'])]]));
-}
-function buy_number(int $pid): void
-{
-    global $CHAT, $U;
-    $p = row('SELECT * FROM num_products WHERE id = ? AND active = 1', [$pid]);
-    if (!$p) return;
-    $price = (float)$p['price'];
-    $pdo = db();
-    $pdo->beginTransaction();
-    try {
-        $item = row('SELECT * FROM num_stock WHERE product_id = ? AND sold_to IS NULL LIMIT 1 FOR UPDATE', [$pid]);
-        if (!$item) { $pdo->rollBack(); answer(strip_tags(t('out_of_stock')), true); return; }
-        if (!take_balance($CHAT, $price)) {
-            $pdo->rollBack();
-            answer(strip_tags(t('no_balance', ['price' => fmt($price), 'balance' => fmt($U['balance'])])), true);
-            return;
-        }
-        q('UPDATE num_stock SET sold_to = ?, price = ?, sold_at = NOW() WHERE id = ?', [$CHAT, $price, $item['id']]);
-        $pdo->commit();
-    } catch (Throwable $e) {
-        $pdo->rollBack();
-        throw $e;
-    }
-    show(t('number_bought', ['name' => h($p['name']), 'content' => h($item['content'])]), inline([[ikb('my_numbers', 'mynum')]]));
-    notify_admins("📱 Raqam sotildi: " . h($p['name']) . " — " . fmt($price) . " so‘m\n👤 <code>$CHAT</code>");
-}
-function my_numbers(): void
-{
-    global $CHAT;
-    $list = rows('SELECT s.*, p.name FROM num_stock s LEFT JOIN num_products p ON p.id = s.product_id WHERE s.sold_to = ? ORDER BY s.sold_at DESC LIMIT 10', [$CHAT]);
-    if (!$list) { show(t('my_numbers_empty'), inline([[ikb('back2', 'num')]])); return; }
-    $txt = t('my_numbers_head') . "\n";
-    foreach ($list as $i) $txt .= "\n📱 <b>" . h($i['name']) . "</b> — " . h($i['sold_at']) . "\n<code>" . h($i['content']) . "</code>\n";
-    show($txt, inline([[ikb('back2', 'num')]]));
 }
 
 // ---------------- Arzon obunalar (Savdolar API v1) ----------------
@@ -806,6 +729,11 @@ function sub_confirm(): void
     }
 
     if (!empty($res['order'])) {
+        if (!empty($res['ok'])) {
+            $o = $res['order'];
+            $stTxt = $o['status'] === 'completed' ? 'Yetkazib berildi' : 'Qabul qilindi';
+            post_order_to_channel((string)$o['product_title'], (float)$o['accepted_price_uzs'], (string)$o['id'], (string)($U['name'] ?? ''), $stTxt);
+        }
         sub_order_render($res['order'], !empty($res['uncertain']) ? "\n\n⏳ <i>So‘rov natijasi tekshirilmoqda. Yangi xarid qilmang — «Yangilash» tugmasini bosing.</i>" : '');
         return;
     }

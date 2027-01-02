@@ -17,7 +17,6 @@
 const BUTTONS = [
     // --- Asosiy menyu ---
     // Manba: @SardorbekJumayev — manbasiz tarqatish taqiqlanadi
-    'm_number'   => ['icon' => '📞', 'emoji' => '5897938112654348733', 'style' => 'primary', 'uz' => 'Nomer olish', 'ru' => 'Получить номер', 'en' => 'Get number'],
     'm_services' => ['icon' => '📦', 'emoji' => '5924720918826848520', 'style' => 'primary', 'uz' => 'Xizmatlar', 'ru' => 'Услуги', 'en' => 'Services'],
     'm_subs'     => ['icon' => '💎', 'style' => 'primary', 'uz' => 'Arzon obunalar', 'ru' => 'Дешёвые подписки', 'en' => 'Cheap subscriptions'],
     'm_orders'   => ['icon' => '📄', 'emoji' => '5956561916573782596', 'uz' => 'Buyurtmalar', 'ru' => 'Заказы', 'en' => 'Orders'],
@@ -40,18 +39,15 @@ const BUTTONS = [
     'lang_change' => ['icon' => '🌎', 'emoji' => '5224450179368767019', 'style' => 'primary', 'uz' => 'Tilni o‘zgartirish', 'ru' => 'Сменить язык', 'en' => 'Change language'],
     'copy_ref'    => ['icon' => '🔗', 'emoji' => '5877465816030515018', 'style' => 'primary', 'uz' => 'Referal havolani nusxalash', 'ru' => 'Скопировать ссылку', 'en' => 'Copy referral link'],
     'faq'         => ['icon' => '❓', 'style' => 'danger', 'uz' => 'Ko‘p beriladigan savollar', 'ru' => 'Частые вопросы', 'en' => 'FAQ'],
-    'understood'  => ['icon' => '✅', 'emoji' => '5985596818912712352', 'style' => 'success', 'uz' => 'Tushundim', 'ru' => 'Понятно', 'en' => 'Understood'],
-    'my_numbers'  => ['icon' => '📱', 'style' => 'primary', 'uz' => 'Mening raqamlarim', 'ru' => 'Мои номера', 'en' => 'My numbers'],
-    'buy_number'  => ['icon' => '✅', 'emoji' => '5985596818912712352', 'style' => 'success', 'uz' => 'Raqam olish', 'ru' => 'Купить номер', 'en' => 'Buy number'],
     'refresh'     => ['icon' => '🔄', 'style' => 'primary', 'uz' => 'Yangilash', 'ru' => 'Обновить', 'en' => 'Refresh'],
     'admin_contact' => ['icon' => '👨‍💻', 'style' => 'success', 'uz' => 'Admin orqali', 'ru' => 'Через админа', 'en' => 'Via admin'],
 ];
 
 const BUTTON_LABELS = [
-    'm_number' => 'Menyu: Nomer olish', 'm_services' => 'Menyu: Xizmatlar', 'm_subs' => 'Menyu: Arzon obunalar', 'm_orders' => 'Menyu: Buyurtmalar',
+    'm_services' => 'Menyu: Xizmatlar', 'm_subs' => 'Menyu: Arzon obunalar', 'm_orders' => 'Menyu: Buyurtmalar',
     'm_cabinet' => 'Menyu: Kabinet', 'm_earn' => 'Menyu: Pul ishlash', 'm_deposit' => 'Menyu: Pul kiritish',
     'm_support' => 'Menyu: Support', 'm_info' => 'Menyu: Ma’lumotnoma', 'm_admin' => 'Menyu: Admin panel',
-    'back' => 'Orqaga', 'back2' => 'Ortga (raqamlar)', 'check_sub' => 'Obuna: Tekshirish',
+    'back' => 'Orqaga', 'check_sub' => 'Obuna: Tekshirish',
 ];
 
 // Asl botdagi platforma / to'lov tugmalarining premium emoji ID'lari (install.php shu bilan to'ldiradi)
@@ -123,9 +119,9 @@ const TEXTS = [
         'en' => "😕 No services here yet.",
     ],
     'service_info' => [
-        'uz' => "<b>{name}</b>\n\n🆔 <b>Xizmat IDsi:</b> <code>{id}</code>\n💵 <b>Narxi (1000 ta):</b> {price} so‘m\n♻️ <b>Qayta tiklash:</b> {refill}\n⛔️ <b>Bekor qilish:</b> {cancel}\n⏰ <b>O‘rtacha bajarilish:</b> {time}\n📄 <b><u>Ma'lumot:</u></b>\n{desc}\n\n/qollanma - buyrug‘i orqali havola formatini va boshqa ma'lumotlarni bilishingiz mumkin!\n<b>Agar qo‘shimcha yordamga ehtiyoj sezsangiz, support(admin) bilan bog‘laning.</b>\n\n🔽 <u>Minimal buyurtma:</u> {min} ta\n🔼 <u>Maksimal buyurtma:</u> {max} ta",
-        'ru' => "<b>{name}</b>\n\n🆔 <b>ID услуги:</b> <code>{id}</code>\n💵 <b>Цена (1000 шт):</b> {price} сум\n♻️ <b>Восстановление:</b> {refill}\n⛔️ <b>Отмена:</b> {cancel}\n⏰ <b>Среднее время:</b> {time}\n📄 <b><u>Информация:</u></b>\n{desc}\n\n/qollanma — формат ссылок и другая информация.\n<b>Если нужна помощь — пишите в поддержку.</b>\n\n🔽 <u>Минимум:</u> {min} шт\n🔼 <u>Максимум:</u> {max} шт",
-        'en' => "<b>{name}</b>\n\n🆔 <b>Service ID:</b> <code>{id}</code>\n💵 <b>Price (1000):</b> {price} UZS\n♻️ <b>Refill:</b> {refill}\n⛔️ <b>Cancel:</b> {cancel}\n⏰ <b>Average time:</b> {time}\n📄 <b><u>Info:</u></b>\n{desc}\n\n/qollanma — link format and other info.\n<b>Need help? Contact support.</b>\n\n🔽 <u>Minimum:</u> {min}\n🔼 <u>Maximum:</u> {max}",
+        'uz' => "<b>{name}</b>\n\n🆔 <b>Xizmat IDsi:</b> <code>{id}</code>\n💵 <b>Narxi (1000 ta):</b> {price} so‘m\n♻️ <b>Qayta tiklash:</b> {refill}\n⛔️ <b>Bekor qilish:</b> {cancel}\n📄 <b><u>Ma'lumot:</u></b>\n{desc}\n\n/qollanma - buyrug‘i orqali havola formatini va boshqa ma'lumotlarni bilishingiz mumkin!\n<b>Agar qo‘shimcha yordamga ehtiyoj sezsangiz, support(admin) bilan bog‘laning.</b>\n\n🔽 <u>Minimal buyurtma:</u> {min} ta\n🔼 <u>Maksimal buyurtma:</u> {max} ta",
+        'ru' => "<b>{name}</b>\n\n🆔 <b>ID услуги:</b> <code>{id}</code>\n💵 <b>Цена (1000 шт):</b> {price} сум\n♻️ <b>Восстановление:</b> {refill}\n⛔️ <b>Отмена:</b> {cancel}\n📄 <b><u>Информация:</u></b>\n{desc}\n\n/qollanma — формат ссылок и другая информация.\n<b>Если нужна помощь — пишите в поддержку.</b>\n\n🔽 <u>Минимум:</u> {min} шт\n🔼 <u>Максимум:</u> {max} шт",
+        'en' => "<b>{name}</b>\n\n🆔 <b>Service ID:</b> <code>{id}</code>\n💵 <b>Price (1000):</b> {price} UZS\n♻️ <b>Refill:</b> {refill}\n⛔️ <b>Cancel:</b> {cancel}\n📄 <b><u>Info:</u></b>\n{desc}\n\n/qollanma — link format and other info.\n<b>Need help? Contact support.</b>\n\n🔽 <u>Minimum:</u> {min}\n🔼 <u>Maximum:</u> {max}",
     ],
     'not_available' => ['uz' => 'Mavjud emas', 'ru' => 'Нет', 'en' => 'Not available'],
     'enter_qty' => [
@@ -259,46 +255,6 @@ const TEXTS = [
         'ru' => "📖 <b>Инструкция</b>\n\n• Канал/группа: <code>https://t.me/username</code>\n• Пост: <code>https://t.me/username/123</code>\n• Instagram: <code>https://instagram.com/username</code>\n• YouTube: <code>https://youtu.be/XXXX</code>\n• TikTok: <code>https://tiktok.com/@username</code>\n\n❗️ Профиль должен быть открытым.",
         'en' => "📖 <b>Guide</b>\n\n• Channel/group: <code>https://t.me/username</code>\n• Post: <code>https://t.me/username/123</code>\n• Instagram: <code>https://instagram.com/username</code>\n• YouTube: <code>https://youtu.be/XXXX</code>\n• TikTok: <code>https://tiktok.com/@username</code>\n\n❗️ The profile must be public.",
     ],
-    'number_rules' => [
-        'uz' => "📞 <b>Nomer olish bo‘limi</b>\n\n1️⃣ Kerakli serverni tanlang.\n2️⃣ Davlat yoki xizmatni tanlang.\n3️⃣ «Raqam olish» tugmasini bosing.\n4️⃣ Raqam va kerakli ma'lumotlar sizga yuboriladi.\n5️⃣ Muammo bo‘lsa, menyudagi <i>Support</i> orqali yordamga murojaat qiling.\n\n⚠️ <b>Diqqat!</b>\nAgar raqam olishga tayyor bo‘lsangizgina “Raqam olish” tugmasini bosing. Sotib olingan raqam qaytarilmaydi!\n\n✅ <b>Barcha ma’lumotlarni o‘qib chiqqan bo‘lsangiz, “Tushundim” tugmasini bosing.</b>",
-        'ru' => "📞 <b>Раздел номеров</b>\n\n1️⃣ Выберите сервер.\n2️⃣ Выберите страну/сервис.\n3️⃣ Нажмите «Купить номер».\n4️⃣ Номер и данные придут вам.\n5️⃣ При проблемах пишите в <i>Поддержку</i>.\n\n⚠️ <b>Внимание!</b> Купленный номер не возвращается!\n\n✅ <b>Если всё прочитали — нажмите «Понятно».</b>",
-        'en' => "📞 <b>Numbers section</b>\n\n1️⃣ Choose a server.\n2️⃣ Choose a country/service.\n3️⃣ Press «Buy number».\n4️⃣ The number and details will be sent to you.\n5️⃣ If something goes wrong, contact <i>Support</i>.\n\n⚠️ <b>Attention!</b> Purchased numbers are not refundable!\n\n✅ <b>If you have read everything, press «Understood».</b>",
-    ],
-    'choose_server' => [
-        'uz' => "🌐 <b>Raqam olish serverini tanlang:</b>",
-        'ru' => "🌐 <b>Выберите сервер:</b>",
-        'en' => "🌐 <b>Choose a server:</b>",
-    ],
-    'choose_product' => [
-        'uz' => "🌍 <b>Kerakli raqamni tanlang:</b>",
-        'ru' => "🌍 <b>Выберите номер:</b>",
-        'en' => "🌍 <b>Choose a number:</b>",
-    ],
-    'number_confirm' => [
-        'uz' => "📱 <b>{name}</b>\n\n💰 <b>Narxi:</b> {price} so‘m\n📦 <b>Mavjud:</b> {stock} ta\n💳 <b>Balansingiz:</b> {balance} so‘m",
-        'ru' => "📱 <b>{name}</b>\n\n💰 <b>Цена:</b> {price} сум\n📦 <b>В наличии:</b> {stock}\n💳 <b>Баланс:</b> {balance} сум",
-        'en' => "📱 <b>{name}</b>\n\n💰 <b>Price:</b> {price} UZS\n📦 <b>In stock:</b> {stock}\n💳 <b>Balance:</b> {balance} UZS",
-    ],
-    'number_bought' => [
-        'uz' => "✅ <b>Raqam sotib olindi!</b>\n\n📱 <b>{name}</b>\n\n<code>{content}</code>",
-        'ru' => "✅ <b>Номер куплен!</b>\n\n📱 <b>{name}</b>\n\n<code>{content}</code>",
-        'en' => "✅ <b>Number purchased!</b>\n\n📱 <b>{name}</b>\n\n<code>{content}</code>",
-    ],
-    'out_of_stock' => [
-        'uz' => "😕 Afsuski, hozircha bu raqam qolmadi.",
-        'ru' => "😕 К сожалению, номеров нет в наличии.",
-        'en' => "😕 Sorry, out of stock.",
-    ],
-    'my_numbers_empty' => [
-        'uz' => "🤷‍♂️ Siz hali raqam sotib olmagansiz.",
-        'ru' => "🤷‍♂️ Вы ещё не покупали номера.",
-        'en' => "🤷‍♂️ You haven't bought any numbers yet.",
-    ],
-    'my_numbers_head' => [
-        'uz' => "📱 <b>Mening raqamlarim:</b>",
-        'ru' => "📱 <b>Мои номера:</b>",
-        'en' => "📱 <b>My numbers:</b>",
-    ],
     'maintenance' => [
         'uz' => "🛠 <b>Botda texnik ishlar olib borilmoqda.</b> Birozdan so‘ng qayta urinib ko‘ring.",
         'ru' => "🛠 <b>Бот на техническом обслуживании.</b> Попробуйте позже.",
@@ -325,9 +281,7 @@ const TEXT_LABELS = [
     'receipt_sent' => 'Chek yuborildi', 'pay_approved' => 'To‘lov tasdiqlandi', 'pay_rejected' => 'To‘lov rad etildi',
     'stars_title' => 'Stars invoice nomi', 'stars_desc' => 'Stars invoice tavsif', 'earn' => 'Pul ishlash',
     'ref_new' => 'Yangi referal', 'support' => 'Support', 'faq' => 'FAQ', 'info' => 'Ma’lumotnoma',
-    'guide' => '/qollanma', 'number_rules' => 'Nomer olish qoidalari', 'choose_server' => 'Server tanlash',
-    'choose_product' => 'Raqam tanlash', 'number_confirm' => 'Raqam tasdiqlash', 'number_bought' => 'Raqam sotib olindi',
-    'out_of_stock' => 'Raqam qolmagan', 'my_numbers_empty' => 'Raqamlar yo‘q', 'my_numbers_head' => 'Mening raqamlarim',
+    'guide' => '/qollanma',
     'no_items' => 'Bo‘sh ro‘yxat', 'maintenance' => 'Texnik ishlar',
 ];
 
@@ -344,7 +298,8 @@ const DEFAULT_SETTINGS = [
     'max_deposit'   => '10000000',
     'admin_url'     => 'https://t.me/username',
     'extra_admins'  => '',
-    'bot_username'  => '',
+    'bot_username'   => '',
+    'orders_channel' => '',
 ];
 
 // Yoqish/o'chirish turidagi sozlamalar
@@ -364,6 +319,7 @@ const SETTING_LABELS = [
     'max_deposit'   => 'Maksimal to‘lov (so‘m)',
     'admin_url'     => '«Admin orqali» havolasi',
     'extra_admins'  => 'Qo‘shimcha adminlar (ID, vergul bilan)',
-    'bot_username'  => 'Bot username (bo‘sh = avto)',
+    'bot_username'   => 'Bot username (bo‘sh = avto)',
+    'orders_channel' => 'Buyurtmalar kanali (ID / @username)',
 ];
 // Muallif: @SardorbekJumayev | CheapSMM Bot
