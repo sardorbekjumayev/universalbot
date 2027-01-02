@@ -341,7 +341,8 @@ function show_section(int $id): void
     foreach (rows('SELECT * FROM sections WHERE parent_id = ? AND active = 1 ORDER BY sort, id', [$id]) as $s) $btns[] = rb($s, 'sec:' . $s['id']);
     $rows = grid($btns, 2);
     $services = rows('SELECT * FROM services WHERE section_id = ? AND active = 1 ORDER BY sort, id', [$id]);
-    foreach ($services as $s) $rows[] = [rb($s, 'svc:' . $s['id'], $s['name'] . ' - ' . fmt($s['price']))];
+    $unit = ['uz' => 'so‘m', 'ru' => 'сум', 'en' => 'UZS'][$GLOBALS['LANG'] ?? 'uz'] ?? 'so‘m';
+    foreach ($services as $s) $rows[] = [rb($s, 'svc:' . $s['id'], $s['name'] . ' - ' . fmt($s['price']) . ' ' . $unit)];
     if ($id) $rows[] = [ikb('back', 'sec:' . (int)$sec['parent_id'])];
     if ($services) $text = t('choose_service');
     elseif ($btns) $text = $id ? t('choose_section2') : t('choose_section');
